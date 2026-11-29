@@ -1,0 +1,130 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+import { HostRuntime } from '../lib/host/runtime.js';
+import { createRememberMemoryTool, createSearchMemoryTool } from '../lib/host/tools.js';
+
+// G 系列：分级放开的模型写入 + 关键词检索。
+// 规则：工作区层模型可直接写；共享层必须转成待确认提议；检索不用向量。
+
+const tmpRoot = () => fs.mkdtempSync(path.join(os.tmpdir(), 'lc-write-search-'));
+const makeRuntime = () => new HostRuntime({ rootDir: tmpRoot(), workspaceId: 'C:\\ws', adapter: null });
+
+test('G1 模型可以直接写工作区记忆，作者记成 model', () => {
+  const runtime = makeRuntime();
+  const result = runtime.memory.addModelEntry({
+    scope: 'workspace',
+    workspaceId: 'C:\\ws\\a',
+    text: '提交信息用中文',
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.code, 'inserted');
+  const entry = runtime.memory.list({ scope: 'workspace', workspaceId: 'C:\\ws\\a' })[0];
+  assert.equal(entry.author, 'model', '要能区分这条是模型写的');
+  assert.equal(entry.scopeReason, 'model_direct');
+});
+
+test('G2 模型不能直接写共享层（必须走用户确认）', () => {
+  const runtime = makeRuntime();
+  const result = runtime.memory.addModelEntry({ scope: 'shared', text: '所有工作区都适用的规则' });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'shared_requires_confirmation');
+  assert.equal(runtime.memory.list({ scope: 'shared' }).length, 0, '共享层不能被子级写入');
+});
+
+test('G3 工具 lifecycle_memory_remember：工作区直写，共享层转提议', async () => {
+  const runtime = makeRuntime();
+  const tool = createRememberMemoryTool(runtime);
+
+  const direct = await tool.execute({ text: '端口用 11434', scope: 'workspace', workspace: 'C:\\ws\\a' }, {});
+  assert.match(direct, /已写入本工作区记忆/);
+  assert.equal(runtime.memory.list({ scope: 'workspace', workspaceId: 'C:\\ws\\a' }).length, 1);
+
+  const queued = await tool.execute({ text: '发布前跑全部测试', scope: 'shared', reason: '跨仓库' }, {});
+  assert.match(queued, /需要用户确认/);
+  assert.match(queued, /还没有进长期记忆/);
+  assert.equal(runtime.memory.list({ scope: 'shared' }).length, 0, '共享层仍未落库');
+  assert.equal(runtime.proposals.list().length, 1, '转成了一条待确认提议');
+});
+
+test('G4 remember 缺 workspace 时明确拒绝，不瞎猜路径', async () => {
+  const runtime = makeRuntime();
+  const tool = createRememberMemoryTool(runtime);
+  const text = await tool.execute({ text: '某条事实', scope: 'workspace' }, {});
+  assert.match(text, /未写入/);
+  assert.match(text, /workspace/);
+  assert.equal(runtime.memory.list().length, 0);
+});
+
+test('G5 模型写重复内容只刷新时间，不产生第二条', async () => {
+  const runtime = makeRuntime();
+  const first = runtime.memory.addModelEntry({ scope: 'workspace', workspaceId: 'C:\\ws', text: '用 pnpm 安装依赖' });
+  const second = runtime.memory.addModelEntry({ scope: 'workspace', workspaceId: 'C:\\ws', text: '用 pnpm 安装依赖' });
+
+  assert.equal(first.code, 'inserted');
+  assert.equal(second.code, 'deduped_exact');
+  assert.equal(runtime.memory.list({ scope: 'workspace', workspaceId: 'C:\\ws' }).length, 1);
+});
+
+test('G6 检索：命中相关条目，无关的不返回', () => {
+  const runtime = makeRuntime();
+  runtime.memory.addUserEntry({ scope: 'workspace', workspaceId: 'C:\\ws', text: '默认端口用 11434' });
+  runtime.memory.addUserEntry({ scope: 'workspace', workspaceId: 'C:\\ws', text: '提交信息用中文' });
+
+  const hit = runtime.memory.search({ query: '端口', workspaceId: 'C:\\ws' });
+  assert.equal(hit.ok, true);
+  assert.equal(hit.total, 1);
+  assert.match(hit.items[0].text, /11434/);
+
+  const miss = runtime.memory.search({ query: '部署脚本', workspaceId: 'C:\\ws' });
+  assert.equal(miss.total, 0);
+});
+
+test('G7 检索：精确子串即命中（短词不会被 bigram 打平）', () => {
+  const runtime = makeRuntime();
+  runtime.memory.addUserEntry({ scope: 'shared', text: '项目代号是鲸酱' });
+
+  const hit = runtime.memory.search({ query: '鲸酱' });
+  assert.equal(hit.total, 1);
+  assert.equal(hit.items[0].score, 1);
+});
+
+test('G8 检索：空词拒绝、limit 生效、被取代的条目不出现在结果里', () => {
+  const runtime = makeRuntime();
+  runtime.memory.addUserEntry({ scope: 'workspace', workspaceId: 'C:\\ws', text: '发布前必须跑全部测试并检查日志' });
+  runtime.memory.addUserEntry({ scope: 'workspace', workspaceId: 'C:\\ws', text: '发布前必须跑全部测试并检查日志了' });
+
+  const empty = runtime.memory.search({ query: '   ' });
+  assert.equal(empty.ok, false);
+  assert.equal(empty.code, 'empty_query');
+
+  const limited = runtime.memory.search({ query: '发布', limit: 1 });
+  assert.ok(limited.items.length <= 1);
+
+  const all = runtime.memory.search({ query: '发布' });
+  assert.equal(all.total, 1, '旧版本被取代后不该再被检索出来');
+});
+
+test('G9 工具 lifecycle_memory_search 输出带 id 与作者，方便定位/删除', async () => {
+  const runtime = makeRuntime();
+  runtime.memory.addModelEntry({ scope: 'workspace', workspaceId: 'C:\\ws', text: '本地模型端口 11434' });
+  const tool = createSearchMemoryTool(runtime);
+  const text = await tool.execute({ query: '端口' }, {});
+
+  assert.match(text, /命中 1 条/);
+  assert.match(text, /11434/);
+  assert.match(text, /模型写的/);
+  assert.match(text, /\[[0-9a-f]{8}\]/, '要带短 id');
+});
+
+test('G10 工具检索无命中时给明确结果，不是空字符串', async () => {
+  const runtime = makeRuntime();
+  const tool = createSearchMemoryTool(runtime);
+  const text = await tool.execute({ query: '完全不存在的东西' }, {});
+  assert.match(text, /没有找到/);
+});

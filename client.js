@@ -141,6 +141,9 @@ window.__ModuleLoader__.load({
       'memory.injection': '上次注入：共享 {shared}/{sharedTotal} 条 · 工作区 {workspace}/{workspaceTotal} 条',
       'memory.injectionDropped': '有 {n} 条因预算被挤掉',
       'memory.injectionRanked': '已按当前问题排序',
+      'memory.searchPlaceholder': '搜索记忆（标题或内容）…',
+      'memory.searchHit': '匹配 {n} 条',
+      'memory.searchMiss': '没有匹配「{q}」的记忆',
       'memory.workspace': '工作区：{key}',
       'memory.sharedTitle': '共享记忆（所有工作区共享）',
       'memory.proposed': '模型建议写入（等你确认）',
@@ -263,6 +266,9 @@ window.__ModuleLoader__.load({
       'memory.injection': 'Last injection: shared {shared}/{sharedTotal} · workspace {workspace}/{workspaceTotal}',
       'memory.injectionDropped': '{n} entries dropped for budget',
       'memory.injectionRanked': 'ranked by the current question',
+      'memory.searchPlaceholder': 'Search memory (text)…',
+      'memory.searchHit': '{n} match(es)',
+      'memory.searchMiss': 'No memory matches “{q}”',
       'memory.workspace': 'Workspace: {key}',
       'memory.sharedTitle': 'Shared memory (every workspace)',
       'memory.proposed': 'Proposed by the model (waiting for you)',
@@ -384,6 +390,9 @@ window.__ModuleLoader__.load({
       '.lc-toast-success{border-color:var(--dsw-alias-state-success-primary,#2f855a)}',
       '.lc-toast-warn{border-color:var(--dsw-alias-state-warning-primary,#b7791f)}',
       '.lc-toast-error{border-color:var(--dsw-alias-state-error-primary,#c0392b)}',
+      // 记忆检索框：输入框自增宽，命中提示跟在右边
+      '.lc-search{display:flex;align-items:center;gap:8px;padding:6px 0 2px}',
+      '.lc-search .lc-input{flex:1 1 auto}',
     ].join('');
 
     /** 只替换 `{name}`；locale 服务自身通常也会插值，这里兜底。 */
@@ -1191,6 +1200,8 @@ window.__ModuleLoader__.load({
       const [notice, setNotice] = React.useState(null);
       const [busy, setBusy] = React.useState(false);
       const [expanded, setExpanded] = React.useState({ shared: true });
+      /** 面板内检索词：只做本地过滤，不请求后端。 */
+      const [q, setQ] = React.useState('');
       const [composers, setComposers] = React.useState({});
       const [pendingId, setPendingId] = React.useState(null);
       const alive = React.useRef(true);
@@ -1414,6 +1425,20 @@ window.__ModuleLoader__.load({
       const sharedPending = data?.shared?.pending ?? [];
       const sharedEntries = data?.shared?.entries ?? [];
 
+      // 检索：面板内实时过滤（不请求后端，数据已经全在手里）。
+      // 空搜索词时原样展示；有搜索词时只留命中项，并显示「匹配 N 条」。
+      const needle = q.trim().toLowerCase();
+      const matchEntry = (entry) => {
+        if (!needle) return true;
+        return String(entry?.text ?? '')
+          .toLowerCase()
+          .includes(needle);
+      };
+      const visibleShared = sharedEntries.filter(matchEntry);
+      const totalMatched = needle
+        ? visibleShared.length + (data?.workspaces ?? []).reduce((n, g) => n + (g.entries ?? []).filter(matchEntry).length, 0)
+        : 0;
+
       const sharedBlock = h(
         'div',
         { className: 'lc-group', key: 'shared' },
@@ -1426,7 +1451,9 @@ window.__ModuleLoader__.load({
               sharedPending.length > 0
                 ? h('div', null, h('div', { className: 'lc-groupTitle' }, t('memory.proposed')), sharedPending.map(proposalRow))
                 : null,
-              sharedEntries.length === 0 ? h('p', { className: 'lc-status' }, t('memory.sharedEmpty')) : sharedEntries.map(entryRow),
+              visibleShared.length === 0
+                ? h('p', { className: 'lc-status' }, t('memory.sharedEmpty'))
+                : visibleShared.map(entryRow),
             )
           : null,
       );
@@ -1434,6 +1461,7 @@ window.__ModuleLoader__.load({
       const workspaceBlocks = (data?.workspaces ?? []).map((group) => {
         const isCurrent = String(group.id) === String(data?.workspaceId ?? '');
         const open = expanded[group.id] === true;
+        const visibleEntries = (group.entries ?? []).filter(matchEntry);
         return h(
           'div',
           { className: 'lc-group', key: group.id },
@@ -1449,9 +1477,9 @@ window.__ModuleLoader__.load({
                 group.pending.length > 0
                   ? h('div', null, h('div', { className: 'lc-groupTitle' }, t('memory.proposed')), group.pending.map(proposalRow))
                   : null,
-                group.entries.length === 0
+                visibleEntries.length === 0
                   ? h('p', { className: 'lc-status' }, t('memory.workspaceEmpty'))
-                  : group.entries.map(entryRow),
+                  : visibleEntries.map(entryRow),
               )
             : null,
         );
@@ -1489,6 +1517,26 @@ window.__ModuleLoader__.load({
                 'div',
                 { className: 'lc-dialogBody' },
                 h('p', { className: 'lc-hint' }, t('memory.hint')),
+                // 检索框：本地过滤，边打边筛。
+                h(
+                  'div',
+                  { className: 'lc-search' },
+                  h('input', {
+                    className: 'lc-input',
+                    type: 'search',
+                    value: q,
+                    placeholder: t('memory.searchPlaceholder'),
+                    onChange: (event) => setQ(event && event.target ? event.target.value : ''),
+                    'data-lc-field': 'memory-search',
+                  }),
+                  needle
+                    ? h(
+                        'span',
+                        { className: totalMatched > 0 ? 'lc-formHint' : 'lc-formHint lc-badgeWarn' },
+                        totalMatched > 0 ? t('memory.searchHit', { n: totalMatched }) : t('memory.searchMiss', { q }),
+                      )
+                    : null,
+                ),
                 data
                   ? h('p', { className: 'lc-formHint' }, t('memory.budget', { shared: data.budget?.sharedBytes ?? 0, workspace: data.budget?.workspaceBytes ?? 0 }))
                   : null,

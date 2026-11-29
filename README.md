@@ -37,7 +37,9 @@ Plugins → Add plugin → 选本目录
 | 记忆面板 | 侧栏底部 → **记忆** | 共享 + 每个工作区一组，模型提议、你点头才落库 |
 | `lifecycle_cache_status` | 模型调用 | 只读体检：探测结论、闸门判定、记忆用量 |
 | `lifecycle_cache_clean` | 模型调用 | 经闸门释放引擎，`confirm: true` 才动手 |
-| `lifecycle_memory_propose` | 模型调用 | 只进「待确认」队列，你接受才写进记忆 |
+| `lifecycle_memory_propose` | 模型调用 | 共享层的写入：只进「待确认」队列，你接受才落库 |
+| `lifecycle_memory_remember` | 模型调用 | **工作区层可直接写**；共享层自动转成待确认提议 |
+| `lifecycle_memory_search` | 模型调用 | 按关键词检索已落库的记忆（无向量） |
 | 会话删除监听 | 自动 | 会话目录消失 → 释放租约 → 过闸门 |
 | 上下文压缩钩子 | 自动 | `compaction/end` 且压缩成功 → 过闸门清一次（失败不清） |
 | 清理结果提示 | 自动（全局浮层） | 释放成功弹一条；没探测到本地部署时也弹一条「这次没有清理」 |
@@ -153,6 +155,8 @@ Plugins → Add plugin → 选本目录
 - **只有条目，没有整段文档编辑器**：文档不参与注入，写进去模型也读不到（D28）。
 - **上次注入可见**：面板顶部显示「上次注入：共享 3/3 条 · 工作区 5/8 条」，
   被预算挤掉的条目标黄提示——记了却没生效，一眼能看出来。
+- **面板内检索**：顶部搜索框边打边筛（本地过滤，不发请求），命中数直接显示；
+  清空就恢复全量。模型侧还有 `lifecycle_memory_search` 工具可以按关键词查。
 
 谁写、写到哪：
 
@@ -160,7 +164,8 @@ Plugins → Add plugin → 选本目录
 |---|---|---|
 | 用户 | 面板「添加」 | 哪个组就写哪个组 |
 | 用户 | 面板「接受」 | 提议自带的目标 |
-| 模型 | `lifecycle_memory_propose` | 只进 `memory/pending.json`，接受前不进记忆 |
+| 模型（工作区） | `lifecycle_memory_remember` | **直接写**，作者记成 `model` |
+| 模型（共享） | `lifecycle_memory_remember` / `lifecycle_memory_propose` | 转成待确认提议，你接受才落库 |
 
 提议参数：`text`、`scope`（`shared` / `workspace`）、`workspace`（工作区绝对路径，workspace 时必填）、
 `reason`。同一目标下相同文本只排一条；队列上限 50；工作区提议缺路径直接拒收。
@@ -269,7 +274,7 @@ Plugins → Add plugin → 选本目录
 | `client.js` | Client 半边：状态卡 + 三个侧栏面板（React + 主题变量，无宿主 Client 包） |
 | `cordis.patch.yml` | 组合包 patch：插入一行插件条目 |
 | `lib/host/runtime.js` | 运行时：探测 → 闸门 → 释放，记忆文本与删除后处理 |
-| `lib/host/tools.js` | 三个工具定义与文本渲染 |
+| `lib/host/tools.js` | 五个工具定义与文本渲染 |
 | `lib/host/web-api.js` | UI 的 HTTP 面：认证 → 路由（不做判定） |
 | `lib/host/session-store.js` | 会话清单与「移到回收站」：uuid 收敛、空闲窗口、占用检测、标题读取 |
 | `lib/host/session-watcher.js` | 会话目录监听（轮询，跨平台一致） |
@@ -288,7 +293,7 @@ Plugins → Add plugin → 选本目录
 ## 测试
 
 ```bash
-node --test               # 243 项，241 pass / 2 skip
+node --test               # 253 项，251 pass / 2 skip
 ```
 
 skip 的两项是 macOS-only 的真实下降断言（V2/V2b）。

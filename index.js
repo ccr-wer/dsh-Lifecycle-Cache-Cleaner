@@ -20,7 +20,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { HostRuntime } from './lib/host/runtime.js';
 import { installCompactionHook } from './lib/host/compaction-hook.js';
-import { createStatusTool, createCleanTool, createProposeMemoryTool } from './lib/host/tools.js';
+import {
+  createStatusTool,
+  createCleanTool,
+  createProposeMemoryTool,
+  createRememberMemoryTool,
+  createSearchMemoryTool,
+} from './lib/host/tools.js';
 import { SessionWatcher } from './lib/host/session-watcher.js';
 import { registerWebApi } from './lib/host/web-api.js';
 import { createEngineAdapter } from './adapters/engine-http.js';
@@ -64,6 +70,10 @@ export function apply(ctx, config = {}) {
     disposers.push(ctx.tools.register(createStatusTool(runtime)));
     disposers.push(ctx.tools.register(createCleanTool(runtime)));
     disposers.push(ctx.tools.register(createProposeMemoryTool(runtime)));
+    // 分级放开：工作区层可直接写，共享层在工具内部转成待确认提议。
+    disposers.push(ctx.tools.register(createRememberMemoryTool(runtime)));
+    // 检索：无向量，关键词匹配（bigram + 精确子串）。
+    disposers.push(ctx.tools.register(createSearchMemoryTool(runtime)));
     return () => {
       for (const d of disposers.reverse()) {
         try {
