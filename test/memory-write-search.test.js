@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { HostRuntime } from '../lib/host/runtime.js';
-import { createRememberMemoryTool, createSearchMemoryTool } from '../lib/host/tools.js';
+import { createRememberMemoryTool, createSearchMemoryTool, createReadMemoryTool } from '../lib/host/tools.js';
 
 // G 系列：分级放开的模型写入 + 关键词检索。
 // 规则：工作区层模型可直接写；共享层必须转成待确认提议；检索不用向量。
@@ -127,4 +127,97 @@ test('G10 工具检索无命中时给明确结果，不是空字符串', async (
   const tool = createSearchMemoryTool(runtime);
   const text = await tool.execute({ query: '完全不存在的东西' }, {});
   assert.match(text, /没有找到/);
+});
+
+test('G11 卡片字段：标题/标签/正文都能写进去并读回来', () => {
+  const runtime = makeRuntime();
+  const result = runtime.memory.addModelEntry({
+    scope: 'workspace',
+    workspaceId: 'C:\\ws',
+    text: '沙箱下 curl 抓 https 会失败',
+    title: '沙箱 HTTPS',
+    tags: 'network, sandbox',
+    body: '用 Node 的 fetch 或宿主 web_fetch 代替。',
+  });
+
+  assert.equal(result.code, 'inserted');
+  const stored = runtime.memory.list({ scope: 'workspace', workspaceId: 'C:\\ws' })[0];
+  assert.equal(stored.title, '沙箱 HTTPS');
+  assert.deepEqual(stored.tags, ['network', 'sandbox']);
+  assert.match(stored.body, /web_fetch/);
+});
+
+test('G12 同一句话再写一次可以补/改卡片字段（不产生第二条）', () => {
+  const runtime = makeRuntime();
+  runtime.memory.addModelEntry({ scope: 'workspace', workspaceId: 'C:\\ws', text: '端口用 11434' });
+  const again = runtime.memory.addModelEntry({
+    scope: 'workspace',
+    workspaceId: 'C:\\ws',
+    text: '端口用 11434',
+    title: '本地端口',
+    body: 'ollama 默认端口',
+  });
+
+  assert.equal(again.code, 'deduped_updated');
+  assert.equal(runtime.memory.list({ scope: 'workspace', workspaceId: 'C:\\ws' }).length, 1);
+  const stored = runtime.memory.list({ scope: 'workspace', workspaceId: 'C:\\ws' })[0];
+  assert.equal(stored.title, '本地端口');
+  assert.equal(stored.body, 'ollama 默认端口');
+});
+
+test('G13 检索覆盖正文：只出现在 body 里的词也能命中，并标出命中的字段', () => {
+  const runtime = makeRuntime();
+  runtime.memory.addModelEntry({
+    scope: 'workspace',
+    workspaceId: 'C:\\ws',
+    text: '沙箱抓网有坑',
+    body: 'curl 和 Invoke-WebRequest 会因 Schannel 失败，改用 node fetch。',
+  });
+
+  const hit = runtime.memory.search({ query: 'Schannel', workspaceId: 'C:\\ws' });
+  assert.equal(hit.total, 1);
+  assert.deepEqual(hit.items[0].matchedIn, ['body']);
+});
+
+test('G14 read 工具：按 id 取全文，含正文与标签', async () => {
+  const runtime = makeRuntime();
+  const created = runtime.memory.addModelEntry({
+    scope: 'workspace',
+    workspaceId: 'C:\\ws',
+    text: '发布前跑测试',
+    title: '发布检查',
+    tags: ['ci'],
+    body: 'node --test --test-isolation=none',
+  });
+
+  const tool = createReadMemoryTool(runtime);
+  const text = await tool.execute({ id: created.id.slice(0, 8) }, {});
+  assert.match(text, /发布检查/);
+  assert.match(text, /标签：ci/);
+  assert.match(text, /test-isolation=none/);
+});
+
+test('G15 read 找不到时给明确结果', async () => {
+  const runtime = makeRuntime();
+  const tool = createReadMemoryTool(runtime);
+  const text = await tool.execute({ id: 'deadbeef' }, {});
+  assert.match(text, /没有找到/);
+});
+
+test('G16 共享层提议会携带卡片字段，接受时才落库', () => {
+  const runtime = makeRuntime();
+  const queued = runtime.proposals.add({
+    text: '跨仓库都用 pnpm',
+    scope: 'shared',
+    title: '包管理器',
+    tags: ['tooling'],
+    body: '所有项目统一 pnpm，不用 npm/yarn。',
+  });
+  assert.equal(queued.ok, true);
+
+  const item = runtime.proposals.take(queued.id);
+  assert.equal(item.title, '包管理器');
+  assert.deepEqual(item.tags, ['tooling']);
+  assert.match(item.body, /pnpm/);
+  assert.equal(runtime.memory.list({ scope: 'shared' }).length, 0, '接受前不进记忆');
 });

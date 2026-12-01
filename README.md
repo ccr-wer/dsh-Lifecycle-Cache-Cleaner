@@ -39,7 +39,8 @@ Plugins → Add plugin → 选本目录
 | `lifecycle_cache_clean` | 模型调用 | 经闸门释放引擎，`confirm: true` 才动手 |
 | `lifecycle_memory_propose` | 模型调用 | 共享层的写入：只进「待确认」队列，你接受才落库 |
 | `lifecycle_memory_remember` | 模型调用 | **工作区层可直接写**；共享层自动转成待确认提议 |
-| `lifecycle_memory_search` | 模型调用 | 按关键词检索已落库的记忆（无向量） |
+| `lifecycle_memory_search` | 模型调用 | 按关键词检索（标题/一句话/标签/正文，无向量） |
+| `lifecycle_memory_read` | 模型调用 | 按 id 取一条记忆的全文（正文不参与注入） |
 | 会话删除监听 | 自动 | 会话目录消失 → 释放租约 → 过闸门 |
 | 上下文压缩钩子 | 自动 | `compaction/end` 且压缩成功 → 过闸门清一次（失败不清） |
 | 清理结果提示 | 自动（全局浮层） | 释放成功弹一条；没探测到本地部署时也弹一条「这次没有清理」 |
@@ -274,7 +275,7 @@ Plugins → Add plugin → 选本目录
 | `client.js` | Client 半边：状态卡 + 三个侧栏面板（React + 主题变量，无宿主 Client 包） |
 | `cordis.patch.yml` | 组合包 patch：插入一行插件条目 |
 | `lib/host/runtime.js` | 运行时：探测 → 闸门 → 释放，记忆文本与删除后处理 |
-| `lib/host/tools.js` | 五个工具定义与文本渲染 |
+| `lib/host/tools.js` | 六个工具定义与文本渲染 |
 | `lib/host/web-api.js` | UI 的 HTTP 面：认证 → 路由（不做判定） |
 | `lib/host/session-store.js` | 会话清单与「移到回收站」：uuid 收敛、空闲窗口、占用检测、标题读取 |
 | `lib/host/session-watcher.js` | 会话目录监听（轮询，跨平台一致） |
@@ -293,7 +294,7 @@ Plugins → Add plugin → 选本目录
 ## 测试
 
 ```bash
-node --test               # 253 项，251 pass / 2 skip
+node --test               # 259 项，257 pass / 2 skip
 ```
 
 skip 的两项是 macOS-only 的真实下降断言（V2/V2b）。
