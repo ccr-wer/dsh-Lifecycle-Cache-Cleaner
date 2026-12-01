@@ -221,3 +221,39 @@ test('G16 共享层提议会携带卡片字段，接受时才落库', () => {
   assert.match(item.body, /pnpm/);
   assert.equal(runtime.memory.list({ scope: 'shared' }).length, 0, '接受前不进记忆');
 });
+
+test('G17 同一句话写进不同工作区，拿到不同 id（read 不会串区）', () => {
+  const runtime = makeRuntime();
+  const a = runtime.memory.addModelEntry({ scope: 'workspace', workspaceId: 'C:\\ws\\a', text: '发布前跑测试', body: 'A 的说明' });
+  const b = runtime.memory.addModelEntry({ scope: 'workspace', workspaceId: 'C:\\ws\\b', text: '发布前跑测试', body: 'B 的说明' });
+
+  assert.equal(a.code, 'inserted');
+  assert.equal(b.code, 'inserted');
+  assert.notEqual(a.id, b.id, '不同工作区不能共用 id');
+
+  const readA = runtime.memory.read(a.id);
+  const readB = runtime.memory.read(b.id);
+  assert.equal(readA.entry.workspaceId, 'C:\\ws\\a');
+  assert.equal(readA.entry.body, 'A 的说明');
+  assert.equal(readB.entry.workspaceId, 'C:\\ws\\b');
+  assert.equal(readB.entry.body, 'B 的说明');
+});
+
+test('G18 read 前缀命中多条时明确报歧义，不随手挑一条', async () => {
+  const runtime = makeRuntime();
+  runtime.memory.addModelEntry({ scope: 'workspace', workspaceId: 'C:\\ws', text: '第一条事实' });
+  runtime.memory.addModelEntry({ scope: 'workspace', workspaceId: 'C:\\ws', text: '第二条事实' });
+
+  const tool = createReadMemoryTool(runtime);
+  // 空串/极短前缀可能命中多条；用 "0" 这种大概率多条的短前缀探测行为。
+  const anyId = runtime.memory.list({ scope: 'workspace' })[0].id;
+  const prefix = anyId.slice(0, 1);
+  const hits = runtime.memory.list({ scope: 'workspace' }).filter((e) => e.id.startsWith(prefix)).length;
+  const text = await tool.execute({ id: prefix }, {});
+
+  if (hits > 1) {
+    assert.match(text, /命中了多条/);
+  } else {
+    assert.match(text, /\[[0-9a-f]{8}\]/);
+  }
+});
