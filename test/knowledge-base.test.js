@@ -145,3 +145,21 @@ test('KB11 无记忆也无知识库时，工作区注入为空串', () => {
   const runtime = new HostRuntime({ rootDir: tmpRoot(), workspaceId: WS, adapter: null });
   assert.equal(runtime.workspaceMemoryText(WS), '');
 });
+
+test('KB12 更新支持 id 前缀（与 read 一致）', () => {
+  const { kb } = makeKb();
+  const created = kb.write({ workspaceId: WS, title: '发布流程', body: 'v1' });
+  const updated = kb.write({ workspaceId: WS, id: created.doc.id.slice(0, 6), title: '发布流程', body: 'v2' });
+
+  assert.equal(updated.ok, true);
+  assert.equal(updated.code, 'updated');
+  assert.equal(updated.doc.versions, 2);
+  assert.equal(kb.read(WS, created.doc.id).doc.body, 'v2');
+});
+
+test('KB13 更新一个不存在的 id 前缀时明确报 not_found', () => {
+  const { kb } = makeKb();
+  const result = kb.write({ workspaceId: WS, id: 'ffff', title: 'x', body: 'y' });
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'not_found');
+});

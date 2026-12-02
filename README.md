@@ -295,7 +295,7 @@ Plugins → Add plugin → 选本目录
 ## 测试
 
 ```bash
-node --test               # 265 项，263 pass / 2 skip
+node --test               # 267 项，265 pass / 2 skip
 ```
 
 skip 的两项是 macOS-only 的真实下降断言（V2/V2b）。
