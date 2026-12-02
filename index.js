@@ -26,6 +26,9 @@ import {
   createProposeMemoryTool,
   createRememberMemoryTool,
   createSearchMemoryTool,
+  createKnowledgeSearchTool,
+  createKnowledgeReadTool,
+  createKnowledgeWriteTool,
 } from './lib/host/tools.js';
 import { SessionWatcher } from './lib/host/session-watcher.js';
 import { registerWebApi } from './lib/host/web-api.js';
@@ -74,6 +77,10 @@ export function apply(ctx, config = {}) {
     disposers.push(ctx.tools.register(createRememberMemoryTool(runtime)));
     // 检索：无向量，关键词匹配（bigram + 精确子串）。
     disposers.push(ctx.tools.register(createSearchMemoryTool(runtime)));
+    // 知识库：长文档 + 互链 + 版本历史（正文不进注入，只注入标题索引）。
+    disposers.push(ctx.tools.register(createKnowledgeSearchTool(runtime)));
+    disposers.push(ctx.tools.register(createKnowledgeReadTool(runtime)));
+    disposers.push(ctx.tools.register(createKnowledgeWriteTool(runtime)));
     return () => {
       for (const d of disposers.reverse()) {
         try {

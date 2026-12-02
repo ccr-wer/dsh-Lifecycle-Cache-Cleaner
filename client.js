@@ -1281,9 +1281,20 @@ window.__ModuleLoader__.load({
           if (alive.current) setComposer(groupId, '');
         });
 
-      const removeEntry = (id) =>
+      /**
+       * 删除一条记忆。
+       * @param {string} id
+       * @param {{scope?:string, workspaceId?:string}|null} owner 组归属：历史数据可能同 id 撞车，
+       *   带上归属才不会删到另一个工作区的同名条目。
+       */
+      const removeEntry = (id, owner = null) =>
         act(async () => {
-          await request('POST', '/memory/entry/remove', { id, confirm: true });
+          await request('POST', '/memory/entry/remove', {
+            id,
+            confirm: true,
+            scope: owner?.scope ?? null,
+            workspaceId: owner?.workspaceId ?? null,
+          });
           if (alive.current) setPendingId(null);
         });
 
@@ -1303,7 +1314,7 @@ window.__ModuleLoader__.load({
         return t('memory.author.model');
       };
 
-      const entryRow = (entry) => {
+      const entryRow = (entry, owner = null) => {
         const pending = pendingId === entry.id;
         const meta = [
           authorLabel(entry.author),
@@ -1327,7 +1338,7 @@ window.__ModuleLoader__.load({
             pending
               ? h(
                   'button',
-                  { type: 'button', className: 'lc-btn lc-danger', disabled: busy, onClick: () => void removeEntry(entry.id) },
+                  { type: 'button', className: 'lc-btn lc-danger', disabled: busy, onClick: () => void removeEntry(entry.id, owner) },
                   t('memory.confirmDelete'),
                 )
               : h(
@@ -1453,7 +1464,7 @@ window.__ModuleLoader__.load({
                 : null,
               visibleShared.length === 0
                 ? h('p', { className: 'lc-status' }, t('memory.sharedEmpty'))
-                : visibleShared.map(entryRow),
+                : visibleShared.map((entry) => entryRow(entry, { scope: 'shared' })),
             )
           : null,
       );
@@ -1479,7 +1490,7 @@ window.__ModuleLoader__.load({
                   : null,
                 visibleEntries.length === 0
                   ? h('p', { className: 'lc-status' }, t('memory.workspaceEmpty'))
-                  : visibleEntries.map(entryRow),
+                  : visibleEntries.map((entry) => entryRow(entry, { scope: 'workspace', workspaceId: group.id })),
               )
             : null,
         );
