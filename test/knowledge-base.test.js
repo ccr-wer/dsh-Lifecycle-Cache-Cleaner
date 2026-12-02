@@ -6,7 +6,7 @@ import path from 'node:path';
 
 import { KnowledgeBase, KB_LIMITS, parseLinks, SHARED_WORKSPACE } from '../lib/core/knowledge-base.js';
 import { HostRuntime } from '../lib/host/runtime.js';
-import { createKnowledgeWriteTool } from '../lib/host/tools.js';
+import { createKnowledgeWriteTool, createKnowledgeSearchTool, createKnowledgeReadTool } from '../lib/host/tools.js';
 
 // KB 系列：工作区知识库（长文档 + 互链 + 版本历史）。
 // 关键约束：正文永不自动注入，只注入标题索引。
@@ -228,4 +228,19 @@ test('KB19 共享层文档能被 listWorkspaces 标成 shared 组', () => {
   assert.ok(shared, '要有共享组');
   assert.equal(shared.docs.length, 1);
   assert.equal(shared.pending.length, 1);
+});
+
+test('KB20 工具搜索/读支持 scope=shared（不需要 workspace 参数）', async () => {
+  const runtime = new HostRuntime({ rootDir: tmpRoot(), workspaceId: 'C:\\ws', adapter: null });
+  runtime.kb.write({ workspaceId: SHARED_WORKSPACE, title: '共享文档', body: '共享正文内容' });
+  const doc = runtime.kb.list(SHARED_WORKSPACE)[0];
+
+  const search = createKnowledgeSearchTool(runtime);
+  const hit = await search.execute({ query: '共享正文', scope: 'shared' }, {});
+  assert.match(hit, /共享文档/);
+  assert.match(hit, /共享知识库/);
+
+  const readTool = createKnowledgeReadTool(runtime);
+  const full = await readTool.execute({ id: doc.id.slice(0, 8), scope: 'shared' }, {});
+  assert.match(full, /共享正文内容/);
 });
