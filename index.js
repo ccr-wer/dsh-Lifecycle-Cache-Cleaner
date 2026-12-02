@@ -26,7 +26,6 @@ import {
   createProposeMemoryTool,
   createRememberMemoryTool,
   createSearchMemoryTool,
-  createReadMemoryTool,
 } from './lib/host/tools.js';
 import { SessionWatcher } from './lib/host/session-watcher.js';
 import { registerWebApi } from './lib/host/web-api.js';
@@ -75,8 +74,6 @@ export function apply(ctx, config = {}) {
     disposers.push(ctx.tools.register(createRememberMemoryTool(runtime)));
     // 检索：无向量，关键词匹配（bigram + 精确子串）。
     disposers.push(ctx.tools.register(createSearchMemoryTool(runtime)));
-    // 读全文：正文不进注入，只在一句话不够用时按需取。
-    disposers.push(ctx.tools.register(createReadMemoryTool(runtime)));
     return () => {
       for (const d of disposers.reverse()) {
         try {

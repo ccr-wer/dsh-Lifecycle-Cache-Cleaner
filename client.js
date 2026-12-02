@@ -144,13 +144,6 @@ window.__ModuleLoader__.load({
       'memory.searchPlaceholder': '搜索记忆（标题或内容）…',
       'memory.searchHit': '匹配 {n} 条',
       'memory.searchMiss': '没有匹配「{q}」的记忆',
-      'memory.showBody': '展开正文',
-      'memory.hideBody': '收起正文',
-      'memory.showCardFields': '添加标题 / 标签 / 正文',
-      'memory.hideCardFields': '收起附加字段',
-      'memory.cardTitle': '标题（可选，列表里显示）',
-      'memory.cardTags': '标签（可选，逗号分隔）',
-      'memory.cardBody': '正文（可选，不参与注入，靠检索取）',
       'memory.workspace': '工作区：{key}',
       'memory.sharedTitle': '共享记忆（所有工作区共享）',
       'memory.proposed': '模型建议写入（等你确认）',
@@ -276,13 +269,6 @@ window.__ModuleLoader__.load({
       'memory.searchPlaceholder': 'Search memory (text)…',
       'memory.searchHit': '{n} match(es)',
       'memory.searchMiss': 'No memory matches “{q}”',
-      'memory.showBody': 'Show body',
-      'memory.hideBody': 'Hide body',
-      'memory.showCardFields': 'Add title / tags / body',
-      'memory.hideCardFields': 'Hide extra fields',
-      'memory.cardTitle': 'Title (optional, shown in lists)',
-      'memory.cardTags': 'Tags (optional, comma separated)',
-      'memory.cardBody': 'Body (optional, not injected; fetched on demand)',
       'memory.workspace': 'Workspace: {key}',
       'memory.sharedTitle': 'Shared memory (every workspace)',
       'memory.proposed': 'Proposed by the model (waiting for you)',
@@ -407,15 +393,6 @@ window.__ModuleLoader__.load({
       // 记忆检索框：输入框自增宽，命中提示跟在右边
       '.lc-search{display:flex;align-items:center;gap:8px;padding:6px 0 2px}',
       '.lc-search .lc-input{flex:1 1 auto}',
-      // 记忆卡片：标题、标签、可展开的正文
-      '.lc-entryTitle{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary,#111);margin-bottom:2px}',
-      '.lc-tags{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0}',
-      '.lc-entryBody{margin-top:6px;padding:8px 10px;border-radius:6px;white-space:pre-wrap;',
-      'background:var(--dsw-alias-fill-l1,rgba(0,0,0,.03));font-size:12px;line-height:18px;',
-      'color:var(--dsw-alias-label-primary,#111);max-height:240px;overflow:auto}',
-      '.lc-linkBtn{border:none;background:transparent;padding:2px 0;font-size:11px;cursor:pointer;',
-      'color:var(--dsw-alias-state-info-primary,#3b82f6);text-align:left}',
-      '.lc-cardFields{display:flex;flex-direction:column;gap:6px;padding:4px 0 6px}',
     ].join('');
 
     /** 只替换 `{name}`；locale 服务自身通常也会插值，这里兜底。 */
@@ -1225,12 +1202,6 @@ window.__ModuleLoader__.load({
       const [expanded, setExpanded] = React.useState({ shared: true });
       /** 面板内检索词：只做本地过滤，不请求后端。 */
       const [q, setQ] = React.useState('');
-      /** 哪些条目的长正文被展开了（正文不进注入，只在面板里按需看）。 */
-      const [bodyOpen, setBodyOpen] = React.useState({});
-      /** 添加卡片时的附加字段（标题/标签/正文），按分组的草稿。 */
-      const [cardDrafts, setCardDrafts] = React.useState({});
-      const [cardOpen, setCardOpen] = React.useState({});
-      const setCardDraft = (id, value) => setCardDrafts((prev) => ({ ...prev, [id]: value }));
       const [composers, setComposers] = React.useState({});
       const [pendingId, setPendingId] = React.useState(null);
       const alive = React.useRef(true);
@@ -1306,22 +1277,8 @@ window.__ModuleLoader__.load({
         act(async () => {
           const text = String(composers[groupId] ?? '').trim();
           if (!text) throw new Error('内容不能为空');
-          const extra = cardDrafts[groupId] ?? {};
-          const card = {
-            title: String(extra.title ?? '').trim(),
-            tags: String(extra.tags ?? '').trim(),
-            body: String(extra.body ?? '').trim(),
-          };
-          const payload = scope === 'shared' ? { scope, text } : { scope, workspaceId: groupId, text };
-          // 只把填了的卡片字段带上，避免给后端塞一堆空串。
-          if (card.title) payload.title = card.title;
-          if (card.tags) payload.tags = card.tags;
-          if (card.body) payload.body = card.body;
-          await request('POST', '/memory/entry', payload);
-          if (alive.current) {
-            setComposer(groupId, '');
-            setCardDraft(groupId, { title: '', tags: '', body: '' });
-          }
+          await request('POST', '/memory/entry', scope === 'shared' ? { scope, text } : { scope, workspaceId: groupId, text });
+          if (alive.current) setComposer(groupId, '');
         });
 
       const removeEntry = (id) =>
@@ -1348,7 +1305,6 @@ window.__ModuleLoader__.load({
 
       const entryRow = (entry) => {
         const pending = pendingId === entry.id;
-        const openBody = bodyOpen[entry.id] === true;
         const meta = [
           authorLabel(entry.author),
           t('memory.updated', { time: formatTime(entry.updatedAt) }),
@@ -1362,30 +1318,8 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'lc-rowMain' },
-            // 卡片：标题（可选）→ 一句话 → 标签 → 正文（按需展开）
-            entry.title ? h('div', { className: 'lc-entryTitle' }, entry.title) : null,
             h('div', { className: 'lc-entryText' }, entry.text),
-            entry.tags?.length
-              ? h(
-                  'div',
-                  { className: 'lc-tags' },
-                  entry.tags.map((tag) => h('span', { className: 'lc-badge', key: tag }, tag)),
-                )
-              : null,
             h('div', { className: 'lc-entryMeta' }, meta),
-            entry.body
-              ? openBody
-                ? h('div', { className: 'lc-entryBody' }, entry.body)
-                : h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'lc-linkBtn',
-                      onClick: () => setBodyOpen((prev) => ({ ...prev, [entry.id]: true })),
-                    },
-                    t('memory.showBody'),
-                  )
-              : null,
           ),
           h(
             'div',
@@ -1445,11 +1379,8 @@ window.__ModuleLoader__.load({
         );
       };
 
-      const composer = (groupId, scope) => {
-        const card = cardDrafts[groupId] ?? {};
-        const showCard = cardOpen[groupId] === true;
-        const setCard = (key, value) => setCardDraft(groupId, { ...card, [key]: value });
-        return h(
+      const composer = (groupId, scope) =>
+        h(
           'div',
           { className: 'lc-add' },
           h('textarea', {
@@ -1470,48 +1401,7 @@ window.__ModuleLoader__.load({
             },
             t('memory.add'),
           ),
-          // 卡片附加字段：标题 / 标签 / 正文（正文不进注入，靠检索按需取）。
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'lc-linkBtn',
-              onClick: () => setCardOpen((prev) => ({ ...prev, [groupId]: !prev[groupId] })),
-            },
-            showCard ? t('memory.hideCardFields') : t('memory.showCardFields'),
-          ),
-          showCard
-            ? h(
-                'div',
-                { className: 'lc-cardFields' },
-                h('input', {
-                  className: 'lc-input',
-                  type: 'text',
-                  value: card.title ?? '',
-                  placeholder: t('memory.cardTitle'),
-                  onChange: (event) => setCard('title', event && event.target ? event.target.value : ''),
-                  'data-lc-field': `memory-title-${groupId}`,
-                }),
-                h('input', {
-                  className: 'lc-input',
-                  type: 'text',
-                  value: card.tags ?? '',
-                  placeholder: t('memory.cardTags'),
-                  onChange: (event) => setCard('tags', event && event.target ? event.target.value : ''),
-                  'data-lc-field': `memory-tags-${groupId}`,
-                }),
-                h('textarea', {
-                  className: 'lc-textarea',
-                  value: card.body ?? '',
-                  placeholder: t('memory.cardBody'),
-                  onChange: (event) => setCard('body', event && event.target ? event.target.value : ''),
-                  'data-lc-field': `memory-body-${groupId}`,
-                  style: { minHeight: '72px' },
-                }),
-              )
-            : null,
         );
-      };
 
       const groupHead = (key, label, counts, isCurrent, tooltip) =>
         h(
@@ -1540,12 +1430,9 @@ window.__ModuleLoader__.load({
       const needle = q.trim().toLowerCase();
       const matchEntry = (entry) => {
         if (!needle) return true;
-        // 卡片检索：标题 / 一句话 / 标签 / 正文 任一命中即可。
-        const haystack = [entry?.title, entry?.text, (entry?.tags ?? []).join(' '), entry?.body]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase();
-        return haystack.includes(needle);
+        return String(entry?.text ?? '')
+          .toLowerCase()
+          .includes(needle);
       };
       const visibleShared = sharedEntries.filter(matchEntry);
       const totalMatched = needle
