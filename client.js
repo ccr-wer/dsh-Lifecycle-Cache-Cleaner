@@ -144,6 +144,30 @@ window.__ModuleLoader__.load({
       'memory.searchPlaceholder': '搜索记忆（标题或内容）…',
       'memory.searchHit': '匹配 {n} 条',
       'memory.searchMiss': '没有匹配「{q}」的记忆',
+      'kb.open': '知识库',
+      'kb.title': '工作区知识库',
+      'kb.hint': '长文档放这里：正文不参与注入，只把标题索引给模型，需要时靠检索取全文。',
+      'kb.empty': '这个工作区还没有文档。',
+      'kb.new': '新建文档',
+      'kb.searchPlaceholder': '搜索标题 / 标签 / 正文…',
+      'kb.save': '保存',
+      'kb.cancel': '取消',
+      'kb.edit': '编辑',
+      'kb.delete': '删除',
+      'kb.confirmDelete': '确认删除',
+      'kb.titleField': '标题',
+      'kb.tagsField': '标签（逗号分隔，可选）',
+      'kb.bodyField': '正文（Markdown，可用 [[标题]] 互链）',
+      'kb.versions': '历史版本',
+      'kb.noVersions': '还没有历史版本（第一次保存后才会产生）',
+      'kb.links': '链接',
+      'kb.updated': '更新于 {time}',
+      'kb.saved': '已保存',
+      'kb.removed': '已删除',
+      'kb.error': '操作失败：{message}',
+      'kb.bodyTooLarge': '正文太大（上限 64KB）',
+      'kb.titleRequired': '标题不能为空',
+      'kb.snippet': '摘要',
       'memory.workspace': '工作区：{key}',
       'memory.sharedTitle': '共享记忆（所有工作区共享）',
       'memory.proposed': '模型建议写入（等你确认）',
@@ -269,6 +293,30 @@ window.__ModuleLoader__.load({
       'memory.searchPlaceholder': 'Search memory (text)…',
       'memory.searchHit': '{n} match(es)',
       'memory.searchMiss': 'No memory matches “{q}”',
+      'kb.open': 'Knowledge',
+      'kb.title': 'Workspace knowledge base',
+      'kb.hint': 'Long documents live here: bodies are never injected, only the title index is. The model fetches full text on demand.',
+      'kb.empty': 'No documents in this workspace yet.',
+      'kb.new': 'New document',
+      'kb.searchPlaceholder': 'Search title / tags / body…',
+      'kb.save': 'Save',
+      'kb.cancel': 'Cancel',
+      'kb.edit': 'Edit',
+      'kb.delete': 'Delete',
+      'kb.confirmDelete': 'Confirm delete',
+      'kb.titleField': 'Title',
+      'kb.tagsField': 'Tags (comma separated, optional)',
+      'kb.bodyField': 'Body (Markdown; use [[Title]] to link)',
+      'kb.versions': 'History',
+      'kb.noVersions': 'No history yet (created on the first update)',
+      'kb.links': 'Links',
+      'kb.updated': 'Updated {time}',
+      'kb.saved': 'Saved',
+      'kb.removed': 'Deleted',
+      'kb.error': 'Failed: {message}',
+      'kb.bodyTooLarge': 'Body too large (64KB max)',
+      'kb.titleRequired': 'Title is required',
+      'kb.snippet': 'Snippet',
       'memory.workspace': 'Workspace: {key}',
       'memory.sharedTitle': 'Shared memory (every workspace)',
       'memory.proposed': 'Proposed by the model (waiting for you)',
@@ -393,6 +441,15 @@ window.__ModuleLoader__.load({
       // 记忆检索框：输入框自增宽，命中提示跟在右边
       '.lc-search{display:flex;align-items:center;gap:8px;padding:6px 0 2px}',
       '.lc-search .lc-input{flex:1 1 auto}',
+      // 知识库：文档条目与详情
+      '.lc-kbItem{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;',
+      'padding:6px 8px;border:none;border-radius:6px;background:transparent;cursor:pointer;text-align:left}',
+      '.lc-kbItem:hover{background:var(--dsw-alias-fill-l1,rgba(0,0,0,.04))}',
+      '.lc-kbTitle{font-size:13px;color:var(--dsw-alias-label-primary,#111)}',
+      '.lc-kbDoc{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));',
+      'padding-top:10px;margin-top:8px}',
+      '.lc-kbDocHead{display:flex;align-items:center;justify-content:space-between;gap:8px}',
+      '.lc-kbLinks{display:flex;flex-wrap:wrap;align-items:center;gap:8px}',
     ].join('');
 
     /** 只替换 `{name}`；locale 服务自身通常也会插值，这里兜底。 */
@@ -945,6 +1002,358 @@ window.__ModuleLoader__.load({
       instructions: '',
       persona: '',
     };
+
+    /**
+     * 工作区知识库面板：长文档的浏览 / 搜索 / 编辑 / 历史版本。
+     *
+     * 与「记忆」面板分开：记忆是一句话事实（自动注入），知识库是长文档
+     * （只把标题索引给模型，正文靠工具按需取）。所以这里没有“注入”相关的东西。
+     */
+    function KbPanel(props) {
+      const textRef = React.useRef(null);
+      textRef.current = makeText(props);
+      const t = textRef.current;
+      const [open, setOpen] = React.useState(false);
+      const [data, setData] = React.useState(null);
+      const [phase, setPhase] = React.useState('idle');
+      const [notice, setNotice] = React.useState(null);
+      const [busy, setBusy] = React.useState(false);
+      const [q, setQ] = React.useState('');
+      const [sel, setSel] = React.useState(null);
+      const [doc, setDoc] = React.useState(null);
+      const [form, setForm] = React.useState(null);
+      const [confirmId, setConfirmId] = React.useState(null);
+      const alive = React.useRef(true);
+
+      React.useEffect(() => {
+        alive.current = true;
+        return () => {
+          alive.current = false;
+        };
+      }, []);
+
+      const load = React.useCallback(async (options = {}) => {
+        if (options.silent !== true) setPhase('loading');
+        try {
+          const result = await request('GET', '/kb');
+          if (!alive.current) return;
+          setData(result);
+          setPhase('ready');
+        } catch (error) {
+          if (alive.current) {
+            setPhase('error');
+            setNotice({ ok: false, text: textRef.current('kb.error', { message: messageOf(error) }) });
+          }
+        }
+      }, []);
+
+      React.useEffect(() => {
+        if (!open) return undefined;
+        void load();
+        return undefined;
+      }, [open, load]);
+
+      const openDoc = async (workspaceId, id) => {
+        setBusy(true);
+        setNotice(null);
+        try {
+          const result = await request('GET', `/kb/doc?workspace=${encodeURIComponent(workspaceId)}&id=${encodeURIComponent(id)}`);
+          if (!alive.current) return;
+          setSel({ workspaceId, id });
+          setDoc(result);
+          setForm(null);
+        } catch (error) {
+          if (alive.current) setNotice({ ok: false, text: t('kb.error', { message: messageOf(error) }) });
+        } finally {
+          if (alive.current) setBusy(false);
+        }
+      };
+
+      const startCreate = () => {
+        const workspaceId = sel?.workspaceId ?? data?.current ?? data?.workspaces?.[0]?.workspaceId ?? '';
+        setSel({ workspaceId, id: null });
+        setDoc(null);
+        setForm({ id: null, workspaceId, title: '', tags: '', body: '' });
+        setNotice(null);
+      };
+
+      const startEdit = () => {
+        if (!doc) return;
+        setForm({
+          id: doc.doc.id,
+          workspaceId: sel.workspaceId,
+          title: doc.doc.title,
+          tags: (doc.doc.tags ?? []).join(', '),
+          body: doc.doc.body,
+        });
+        setNotice(null);
+      };
+
+      const save = () =>
+        act(async () => {
+          if (!form) return;
+          if (!String(form.title).trim()) throw new Error(t('kb.titleRequired'));
+          const payload = {
+            workspaceId: form.workspaceId,
+            title: String(form.title).trim(),
+            tags: String(form.tags).trim(),
+            body: String(form.body),
+          };
+          if (form.id) payload.id = form.id;
+          const result = await request('POST', '/kb/write', payload);
+          if (!alive.current) return;
+          const savedId = result?.result?.doc?.id ?? form.id;
+          setForm(null);
+          await load({ silent: true });
+          if (savedId) await openDoc(form.workspaceId, savedId);
+        });
+
+      const remove = (workspaceId, id) =>
+        act(async () => {
+          await request('POST', '/kb/remove', { workspaceId, id, confirm: true });
+          if (!alive.current) return;
+          setConfirmId(null);
+          setDoc(null);
+          setSel(null);
+          await load({ silent: true });
+        });
+
+      const act = (fn) => async () => {
+        setBusy(true);
+        setNotice(null);
+        try {
+          await fn();
+        } catch (error) {
+          if (alive.current) setNotice({ ok: false, text: t('kb.error', { message: messageOf(error) }) });
+        } finally {
+          if (alive.current) setBusy(false);
+        }
+      };
+
+      const needle = q.trim().toLowerCase();
+      const matchDoc = (d) => {
+        if (!needle) return true;
+        return [d.title, (d.tags ?? []).join(' ')].join(' ').toLowerCase().includes(needle);
+      };
+      const workspaces = (data?.workspaces ?? []).map((g) => ({
+        ...g,
+        docs: g.docs.filter(matchDoc),
+      }));
+      const totalShown = workspaces.reduce((n, g) => n + g.docs.length, 0);
+
+      const field = (props2) => h('input', { className: 'lc-input', type: 'text', ...props2 });
+
+      const formBlock = form
+        ? h(
+            'div',
+            { className: 'lc-cardFields' },
+            field({
+              value: form.title,
+              placeholder: t('kb.titleField'),
+              onChange: (e) => setForm({ ...form, title: e && e.target ? e.target.value : '' }),
+              'data-lc-field': 'kb-title',
+            }),
+            field({
+              value: form.tags,
+              placeholder: t('kb.tagsField'),
+              onChange: (e) => setForm({ ...form, tags: e && e.target ? e.target.value : '' }),
+              'data-lc-field': 'kb-tags',
+            }),
+            h('textarea', {
+              className: 'lc-textarea',
+              value: form.body,
+              placeholder: t('kb.bodyField'),
+              onChange: (e) => setForm({ ...form, body: e && e.target ? e.target.value : '' }),
+              'data-lc-field': 'kb-body',
+              style: { minHeight: '160px' },
+            }),
+            h(
+              'div',
+              { className: 'lc-actions' },
+              h('button', { type: 'button', className: 'lc-btn', disabled: busy, onClick: () => void save()() }, t('kb.save')),
+              h('button', { type: 'button', className: 'lc-btn', onClick: () => setForm(null) }, t('kb.cancel')),
+            ),
+          )
+        : null;
+
+      const listBlock =
+        phase === 'loading' && !data
+          ? h('p', { className: 'lc-status' }, t('panel.loading'))
+          : h(
+              'div',
+              null,
+              h(
+                'div',
+                { className: 'lc-search' },
+                h('input', {
+                  className: 'lc-input',
+                  type: 'search',
+                  value: q,
+                  placeholder: t('kb.searchPlaceholder'),
+                  onChange: (e) => setQ(e && e.target ? e.target.value : ''),
+                  'data-lc-field': 'kb-search',
+                }),
+                needle ? h('span', { className: 'lc-formHint' }, t('memory.searchHit', { n: totalShown })) : null,
+              ),
+              workspaces.length === 0 || totalShown === 0
+                ? h('p', { className: 'lc-status' }, t('kb.empty'))
+                : workspaces.map((group) =>
+                    group.docs.length === 0
+                      ? null
+                      : h(
+                          'div',
+                          { className: 'lc-group', key: group.workspaceId },
+                          h(
+                            'div',
+                            { className: 'lc-groupHead', title: group.workspaceId },
+                            h('span', { className: 'lc-groupName' }, group.workspaceId),
+                            h('span', { className: 'lc-groupMeta' }, `${group.docs.length}`),
+                          ),
+                          h(
+                            'div',
+                            { className: 'lc-groupBody' },
+                            group.docs.map((d) =>
+                              h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  key: d.id,
+                                  className: 'lc-kbItem',
+                                  onClick: () => void openDoc(group.workspaceId, d.id),
+                                },
+                                h('span', { className: 'lc-kbTitle' }, d.title),
+                                h('span', { className: 'lc-entryMeta' }, `v${d.versions ?? 1} · ${formatTime(d.updatedAt)}`),
+                              ),
+                            ),
+                          ),
+                        ),
+                  ),
+            );
+
+      const docBlock = doc
+        ? h(
+            'div',
+            { className: 'lc-kbDoc' },
+            h('div', { className: 'lc-kbDocHead' }, h('span', { className: 'lc-title' }, doc.doc.title)),
+            doc.doc.tags?.length ? h('div', { className: 'lc-tags' }, doc.doc.tags.map((tag) => h('span', { className: 'lc-badge', key: tag }, tag))) : null,
+            doc.doc.links?.length
+              ? h(
+                  'div',
+                  { className: 'lc-kbLinks' },
+                  h('span', { className: 'lc-formHint' }, `${t('kb.links')}：`),
+                  doc.doc.links.map((title) => {
+                    const target = (data?.workspaces ?? [])
+                      .flatMap((g) => g.docs.map((d) => ({ g, d })))
+                      .find(({ d }) => d.title === title);
+                    return h(
+                      'button',
+                      {
+                        type: 'button',
+                        key: title,
+                        className: 'lc-linkBtn',
+                        disabled: !target || busy,
+                        onClick: target ? () => void openDoc(target.g.workspaceId, target.d.id) : undefined,
+                      },
+                      target ? `[[${title}]]` : `[[${title}]] ✗`,
+                    );
+                  }),
+                )
+              : null,
+            h(
+              'div',
+              { className: 'lc-actions' },
+              h('button', { type: 'button', className: 'lc-btn', disabled: busy, onClick: startEdit }, t('kb.edit')),
+              confirmId === doc.doc.id
+                ? h(
+                    'button',
+                    { type: 'button', className: 'lc-btn lc-danger', disabled: busy, onClick: () => void remove(sel.workspaceId, doc.doc.id)() },
+                    t('kb.confirmDelete'),
+                  )
+                : h(
+                    'button',
+                    { type: 'button', className: 'lc-btn', onClick: () => setConfirmId(doc.doc.id) },
+                    t('kb.delete'),
+                  ),
+              form
+                ? null
+                : h('button', { type: 'button', className: 'lc-btn', onClick: startCreate }, t('kb.new')),
+            ),
+            h('div', { className: 'lc-entryBody' }, doc.doc.body || '—'),
+            h(
+              'div',
+              null,
+              h('div', { className: 'lc-groupTitle' }, t('kb.versions')),
+              doc.versions?.length
+                ? doc.versions.map((name) =>
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        key: name,
+                        className: 'lc-linkBtn',
+                        onClick: () =>
+                          void request(
+                            'GET',
+                            `/kb/version?workspace=${encodeURIComponent(sel.workspaceId)}&id=${encodeURIComponent(doc.doc.id)}&version=${encodeURIComponent(name)}`,
+                          ).then((r) => {
+                            if (alive.current && r?.result) setNotice({ ok: true, text: r.result.body });
+                          }),
+                      },
+                      name,
+                    ),
+                  )
+                : h('p', { className: 'lc-status' }, t('kb.noVersions')),
+            ),
+          )
+        : null;
+
+      return h(
+        'div',
+        { className: 'lc-navWrap' },
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'lc-navBtn',
+            onClick: () => setOpen(true),
+            'data-lc-nav': 'kb',
+          },
+          '📚 ',
+          t('kb.open'),
+        ),
+        !open
+          ? null
+          : h(
+              'div',
+              { className: 'lc-scrim', role: 'presentation' },
+              h(
+                'div',
+                { className: 'lc-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('kb.title') },
+                h(
+                  'div',
+                  { className: 'lc-dialogHead' },
+                  h('span', { className: 'lc-title' }, t('kb.title')),
+                  h(
+                    'span',
+                    { className: 'lc-actions' },
+                    h('button', { type: 'button', className: 'lc-btn', onClick: startCreate }, t('kb.new')),
+                    h('button', { type: 'button', className: 'lc-btn', disabled: busy, onClick: () => void load() }, t('panel.refresh')),
+                    h('button', { type: 'button', className: 'lc-btn', onClick: () => setOpen(false) }, t('panel.close')),
+                  ),
+                ),
+                h(
+                  'div',
+                  { className: 'lc-dialogBody' },
+                  h('p', { className: 'lc-hint' }, t('kb.hint')),
+                  notice ? h('p', { className: notice.ok ? 'lc-formHint' : 'lc-formHint lc-badgeWarn' }, notice.text) : null,
+                  formBlock,
+                  form ? null : docBlock,
+                  form ? null : listBlock,
+                ),
+              ),
+            ),
+      );
+    }
 
     /**
      * 用户自有的助手设定：称呼 / 名字 / 风格 / 长期指令 / 人设。
@@ -1779,6 +2188,19 @@ window.__ModuleLoader__.load({
             locale: NS,
           },
           MemoryPanel,
+        ),
+      );
+
+      // 知识库：长文档（正文不进注入，只给标题索引）。与记忆是两套东西。
+      ctx.slots.inject('sidebar.footer.action', () =>
+        ctx.slots.register(
+          {
+            name: 'sidebar.footer.action',
+            id: 'lifecycle-cache-kb',
+            order: 43,
+            locale: NS,
+          },
+          KbPanel,
         ),
       );
     }
