@@ -168,6 +168,11 @@ window.__ModuleLoader__.load({
       'kb.bodyTooLarge': '正文太大（上限 64KB）',
       'kb.titleRequired': '标题不能为空',
       'kb.snippet': '摘要',
+      'kb.sharedTitle': '共享（跨工作区）',
+      'kb.pending': '待确认（模型提交，接受后才进共享知识库）',
+      'kb.accept': '接受',
+      'kb.reject': '拒绝',
+      'kb.chars': '字符',
       'memory.workspace': '工作区：{key}',
       'memory.sharedTitle': '共享记忆（所有工作区共享）',
       'memory.proposed': '模型建议写入（等你确认）',
@@ -317,6 +322,11 @@ window.__ModuleLoader__.load({
       'kb.bodyTooLarge': 'Body too large (64KB max)',
       'kb.titleRequired': 'Title is required',
       'kb.snippet': 'Snippet',
+      'kb.sharedTitle': 'Shared (all workspaces)',
+      'kb.pending': 'Pending (submitted by the model; accept to publish)',
+      'kb.accept': 'Accept',
+      'kb.reject': 'Reject',
+      'kb.chars': 'chars',
       'memory.workspace': 'Workspace: {key}',
       'memory.sharedTitle': 'Shared memory (every workspace)',
       'memory.proposed': 'Proposed by the model (waiting for you)',
@@ -1070,8 +1080,9 @@ window.__ModuleLoader__.load({
         }
       };
 
-      const startCreate = () => {
-        const workspaceId = sel?.workspaceId ?? data?.current ?? data?.workspaces?.[0]?.workspaceId ?? '';
+      const startCreate = (targetWorkspace = null) => {
+        const workspaceId =
+          targetWorkspace ?? sel?.workspaceId ?? data?.current ?? data?.workspaces?.[0]?.workspaceId ?? '';
         setSel({ workspaceId, id: null });
         setDoc(null);
         setForm({ id: null, workspaceId, title: '', tags: '', body: '' });
@@ -1107,6 +1118,20 @@ window.__ModuleLoader__.load({
           setForm(null);
           await load({ silent: true });
           if (savedId) await openDoc(form.workspaceId, savedId);
+        });
+
+      const acceptDraft = (id) =>
+        act(async () => {
+          await request('POST', '/kb/pending/accept', { id });
+          if (!alive.current) return;
+          await load({ silent: true });
+        });
+
+      const rejectDraft = (id) =>
+        act(async () => {
+          await request('POST', '/kb/pending/reject', { id });
+          if (!alive.current) return;
+          await load({ silent: true });
         });
 
       const remove = (workspaceId, id) =>
@@ -1198,37 +1223,96 @@ window.__ModuleLoader__.load({
               ),
               workspaces.length === 0 || totalShown === 0
                 ? h('p', { className: 'lc-status' }, t('kb.empty'))
-                : workspaces.map((group) =>
-                    group.docs.length === 0
-                      ? null
-                      : h(
-                          'div',
-                          { className: 'lc-group', key: group.workspaceId },
-                          h(
-                            'div',
-                            { className: 'lc-groupHead', title: group.workspaceId },
-                            h('span', { className: 'lc-groupName' }, group.workspaceId),
-                            h('span', { className: 'lc-groupMeta' }, `${group.docs.length}`),
-                          ),
-                          h(
-                            'div',
-                            { className: 'lc-groupBody' },
-                            group.docs.map((d) =>
-                              h(
-                                'button',
-                                {
-                                  type: 'button',
-                                  key: d.id,
-                                  className: 'lc-kbItem',
-                                  onClick: () => void openDoc(group.workspaceId, d.id),
-                                },
-                                h('span', { className: 'lc-kbTitle' }, d.title),
-                                h('span', { className: 'lc-entryMeta' }, `v${d.versions ?? 1} · ${formatTime(d.updatedAt)}`),
+                : workspaces.map((group) => {
+                    const isShared = group.scope === 'shared';
+                    const pending = group.pending ?? [];
+                    if (group.docs.length === 0 && pending.length === 0) return null;
+                    return h(
+                      'div',
+                      { className: 'lc-group', key: group.workspaceId },
+                      h(
+                        'div',
+                        { className: 'lc-groupHead', title: isShared ? t('kb.sharedTitle') : group.workspaceId },
+                        h('span', { className: 'lc-groupName' }, isShared ? t('kb.sharedTitle') : group.workspaceId),
+                        h('span', { className: 'lc-groupMeta' }, `${group.docs.length}`),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'lc-linkBtn',
+                            onClick: () => startCreate(group.workspaceId),
+                          },
+                          '＋',
+                        ),
+                      ),
+                      h(
+                        'div',
+                        { className: 'lc-groupBody' },
+                        // 共享层的待确认草稿：模型提交的，接受后才进正式文档。
+                        pending.length > 0
+                          ? h(
+                              'div',
+                              null,
+                              h('div', { className: 'lc-groupTitle' }, t('kb.pending')),
+                              pending.map((draft) =>
+                                h(
+                                  'div',
+                                  { className: 'lc-entry', key: draft.id },
+                                  h(
+                                    'div',
+                                    { className: 'lc-rowMain' },
+                                    h('div', { className: 'lc-kbTitle' }, draft.title),
+                                    h(
+                                      'div',
+                                      { className: 'lc-entryMeta' },
+                                      `${(draft.body ?? '').length} ${t('kb.chars')}`,
+                                    ),
+                                  ),
+                                  h(
+                                    'div',
+                                    { className: 'lc-rowActions' },
+                                    h(
+                                      'button',
+                                      {
+                                        type: 'button',
+                                        className: 'lc-btn',
+                                        disabled: busy,
+                                        onClick: () =>
+                                          void acceptDraft(draft.id),
+                                      },
+                                      t('kb.accept'),
+                                    ),
+                                    h(
+                                      'button',
+                                      {
+                                        type: 'button',
+                                        className: 'lc-btn lc-danger',
+                                        disabled: busy,
+                                        onClick: () => void rejectDraft(draft.id),
+                                      },
+                                      t('kb.reject'),
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ),
+                            )
+                          : null,
+                        group.docs.map((d) =>
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              key: d.id,
+                              className: 'lc-kbItem',
+                              onClick: () => void openDoc(group.workspaceId, d.id),
+                            },
+                            h('span', { className: 'lc-kbTitle' }, d.title),
+                            h('span', { className: 'lc-entryMeta' }, `v${d.versions ?? 1} · ${formatTime(d.updatedAt)}`),
                           ),
                         ),
-                  ),
+                      ),
+                    );
+                  }),
             );
 
       const docBlock = doc
@@ -1277,7 +1361,7 @@ window.__ModuleLoader__.load({
                   ),
               form
                 ? null
-                : h('button', { type: 'button', className: 'lc-btn', onClick: startCreate }, t('kb.new')),
+                : h('button', { type: 'button', className: 'lc-btn', onClick: () => startCreate() }, t('kb.new')),
             ),
             h('div', { className: 'lc-entryBody' }, doc.doc.body || '—'),
             h(
@@ -1337,7 +1421,7 @@ window.__ModuleLoader__.load({
                   h(
                     'span',
                     { className: 'lc-actions' },
-                    h('button', { type: 'button', className: 'lc-btn', onClick: startCreate }, t('kb.new')),
+                    h('button', { type: 'button', className: 'lc-btn', onClick: () => startCreate() }, t('kb.new')),
                     h('button', { type: 'button', className: 'lc-btn', disabled: busy, onClick: () => void load() }, t('panel.refresh')),
                     h('button', { type: 'button', className: 'lc-btn', onClick: () => setOpen(false) }, t('panel.close')),
                   ),

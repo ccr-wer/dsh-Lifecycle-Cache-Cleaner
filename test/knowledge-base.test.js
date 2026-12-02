@@ -4,8 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { KnowledgeBase, KB_LIMITS, parseLinks } from '../lib/core/knowledge-base.js';
+import { KnowledgeBase, KB_LIMITS, parseLinks, SHARED_WORKSPACE } from '../lib/core/knowledge-base.js';
 import { HostRuntime } from '../lib/host/runtime.js';
+import { createKnowledgeWriteTool } from '../lib/host/tools.js';
 
 // KB 系列：工作区知识库（长文档 + 互链 + 版本历史）。
 // 关键约束：正文永不自动注入，只注入标题索引。
@@ -162,4 +163,69 @@ test('KB13 更新一个不存在的 id 前缀时明确报 not_found', () => {
   const result = kb.write({ workspaceId: WS, id: 'ffff', title: 'x', body: 'y' });
   assert.equal(result.ok, false);
   assert.equal(result.code, 'not_found');
+});
+
+test('KB14 共享层：模型提议进草稿队列，接受后才落库', () => {
+  const { kb } = makeKb();
+  const queued = kb.propose({ title: '通用规范', body: '跨项目适用', tags: ['common'] });
+
+  assert.equal(queued.ok, true);
+  assert.equal(queued.code, 'queued');
+  assert.equal(kb.list(SHARED_WORKSPACE).length, 0, '接受前不进共享知识库');
+  assert.equal(kb.pendingList().length, 1);
+
+  const accepted = kb.acceptPending(queued.draft.id);
+  assert.equal(accepted.ok, true);
+  assert.equal(kb.list(SHARED_WORKSPACE).length, 1);
+  assert.equal(kb.pendingList().length, 0, '接受后草稿清掉');
+});
+
+test('KB15 共享层：拒绝草稿直接丢弃，不留痕迹', () => {
+  const { kb } = makeKb();
+  const queued = kb.propose({ title: '不该留的', body: 'x' });
+  assert.equal(kb.rejectPending(queued.draft.id).code, 'rejected');
+  assert.equal(kb.pendingList().length, 0);
+  assert.equal(kb.list(SHARED_WORKSPACE).length, 0);
+});
+
+test('KB16 同标题的共享草稿只留一份（后写的覆盖正文）', () => {
+  const { kb } = makeKb();
+  kb.propose({ title: '同名', body: 'v1' });
+  kb.propose({ title: '同名', body: 'v2' });
+  const pending = kb.pendingList();
+  assert.equal(pending.length, 1);
+  assert.equal(pending[0].body, 'v2');
+});
+
+test('KB17 工具 knowledge_write(scope=shared) 只排队，不写共享层', async () => {
+  const runtime = new HostRuntime({ rootDir: tmpRoot(), workspaceId: 'C:\\ws', adapter: null });
+  const tool = createKnowledgeWriteTool(runtime);
+
+  const text = await tool.execute({ title: '共享文档', body: '正文', scope: 'shared' }, {});
+  assert.match(text, /待确认队列/);
+  assert.match(text, /还没有进共享知识库/);
+  assert.equal(runtime.kb.list(SHARED_WORKSPACE).length, 0);
+  assert.equal(runtime.kb.pendingList().length, 1);
+});
+
+test('KB18 共享知识库的标题索引注入到全局 section（正文不注入）', () => {
+  const runtime = new HostRuntime({ rootDir: tmpRoot(), workspaceId: 'C:\\ws', adapter: null });
+  runtime.kb.write({ workspaceId: SHARED_WORKSPACE, title: '通用发布规范', body: '正文里的独特句子：紫色海豚。' });
+
+  const text = runtime.memoryText();
+  assert.match(text, /知识库（1 篇/);
+  assert.match(text, /- 通用发布规范/);
+  assert.equal(/紫色海豚/.test(text), false, '正文不能进注入');
+});
+
+test('KB19 共享层文档能被 listWorkspaces 标成 shared 组', () => {
+  const { kb } = makeKb();
+  kb.write({ workspaceId: SHARED_WORKSPACE, title: '共享正式', body: 'x' });
+  kb.propose({ title: '共享草稿', body: 'y' });
+
+  const groups = kb.listWorkspaces();
+  const shared = groups.find((g) => g.scope === 'shared');
+  assert.ok(shared, '要有共享组');
+  assert.equal(shared.docs.length, 1);
+  assert.equal(shared.pending.length, 1);
 });
