@@ -140,3 +140,21 @@ test('G17 同一句话写进不同工作区，id 不同（不会互相覆盖）'
   assert.equal(runtime.memory.list({ scope: 'workspace', workspaceId: 'C:\\ws\\a' }).length, 1);
   assert.equal(runtime.memory.list({ scope: 'workspace', workspaceId: 'C:\\ws\\b' }).length, 1);
 });
+
+test('G19 记忆写长文本时给“改用知识库”的软提示（不拒绝写入）', async () => {
+  const runtime = makeRuntime();
+  const tool = createRememberMemoryTool(runtime);
+  const long = '这是一段很长的说明。'.repeat(30); // 300 字符
+  const text = await tool.execute({ text: long, scope: 'workspace', workspace: 'C:\\ws' }, {});
+
+  assert.match(text, /已写入/);
+  assert.match(text, /knowledge_write/);
+  assert.equal(runtime.memory.list({ scope: 'workspace', workspaceId: 'C:\\ws' }).length, 1, '仍然写进去了');
+});
+
+test('G20 短文本不附加任何提示', async () => {
+  const runtime = makeRuntime();
+  const tool = createRememberMemoryTool(runtime);
+  const text = await tool.execute({ text: '端口用 11434', scope: 'workspace', workspace: 'C:\\ws' }, {});
+  assert.equal(/knowledge_write/.test(text), false);
+});
