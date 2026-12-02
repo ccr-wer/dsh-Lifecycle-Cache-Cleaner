@@ -350,6 +350,7 @@ window.__ModuleLoader__.load({
       '.lc-nav{box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 10px;',
       'border:1px solid transparent;border-radius:7px;background:transparent;color:var(--dsw-alias-label-primary,#111);',
       'font-size:13px;text-align:left;cursor:pointer}',
+      '.lc-nav{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}',
       '.lc-nav:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.06))}',
       '.lc-navKey{margin-left:auto;font-size:11px;color:var(--dsw-alias-label-tertiary,#666)}',
       // 弹层：fixed 定位，脱离侧栏的 overflow
@@ -1314,12 +1315,12 @@ window.__ModuleLoader__.load({
           'button',
           {
             type: 'button',
-            className: 'lc-navBtn',
+            className: 'lc-nav',
             onClick: () => setOpen(true),
+            title: t('kb.title'),
             'data-lc-nav': 'kb',
           },
-          '📚 ',
-          t('kb.open'),
+          h('span', null, t('kb.open')),
         ),
         !open
           ? null
