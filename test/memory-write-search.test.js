@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+﻿import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -141,15 +141,27 @@ test('G17 同一句话写进不同工作区，id 不同（不会互相覆盖）'
   assert.equal(runtime.memory.list({ scope: 'workspace', workspaceId: 'C:\\ws\\b' }).length, 1);
 });
 
-test('G19 记忆写长文本时给“改用知识库”的软提示（不拒绝写入）', async () => {
+test('G19 记忆写长文本不再有字数提示，也没有“改用知识库”的说法', async () => {
   const runtime = makeRuntime();
   const tool = createRememberMemoryTool(runtime);
   const long = '这是一段很长的说明。'.repeat(30); // 300 字符
   const text = await tool.execute({ text: long, scope: 'workspace', workspace: 'C:\\ws' }, {});
 
   assert.match(text, /已写入/);
-  assert.match(text, /knowledge_write/);
-  assert.equal(runtime.memory.list({ scope: 'workspace', workspaceId: 'C:\\ws' }).length, 1, '仍然写进去了');
+  assert.equal(/knowledge_write/.test(text), false, '不应再提示改用知识库');
+  assert.equal(/偏长|字符，/.test(text), false, '不应再有字数提示');
+  assert.equal(runtime.memory.list({ scope: 'workspace', workspaceId: 'C:\\ws' }).length, 1, '照常写进去');
+});
+
+test('G19b 共享记忆写长文本也不拦、不提示字数', async () => {
+  const runtime = makeRuntime();
+  const tool = createRememberMemoryTool(runtime);
+  const long = '跨项目适用的长规则。'.repeat(40); // 400 字符
+  const text = await tool.execute({ text: long, scope: 'shared' }, {});
+
+  assert.match(text, /共享记忆需要用户确认/);
+  assert.equal(/knowledge_write/.test(text), false);
+  assert.equal(/偏长/.test(text), false);
 });
 
 test('G20 短文本不附加任何提示', async () => {

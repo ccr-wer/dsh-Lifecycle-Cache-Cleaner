@@ -39,7 +39,7 @@ Plugins → Add plugin → 选本目录
 | `lifecycle_cache_status` | 模型调用 | 只读体检：探测结论、闸门判定、记忆用量 |
 | `lifecycle_cache_clean` | 模型调用 | 经闸门释放引擎，`confirm: true` 才动手 |
 | `lifecycle_memory_propose` | 模型调用 | 共享层的写入：只进「待确认」队列，你接受才落库 |
-| `lifecycle_memory_remember` | 模型调用 | **工作区层可直接写**；共享层自动转成待确认提议 |
+| `lifecycle_memory_remember` | 模型调用 | **工作区层可直接写，无字数限制**；共享层自动转成待确认提议（同样无字数限制） |
 | `lifecycle_memory_search` | 模型调用 | 按关键词检索已落库的记忆（无向量） |
 | `knowledge_search` / `knowledge_read` / `knowledge_write` | 模型调用 | 知识库：长文档、`[[互链]]`、版本历史（正文不进注入）；**共享层只提议，工作区直写** |
 | 会话删除监听 | 自动 | 会话目录消失 → 释放租约 → 过闸门 |
@@ -296,7 +296,7 @@ Plugins → Add plugin → 选本目录
 ## 测试
 
 ```bash
-node --test               # 282 项，280 pass / 2 skip
+node --test               # 296 项，294 pass / 2 skip
 ```
 
 skip 的两项是 macOS-only 的真实下降断言（V2/V2b）。
