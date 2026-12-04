@@ -71,7 +71,7 @@ memory/record/<workspaceKey>/
 
 ```powershell
 node --check index.js; node --check client.js
-node --test --test-isolation=none      # 必须 275 项 / 273 pass / 2 skip / 0 fail
+node --test --test-isolation=none      # 必须 282 项 / 280 pass / 2 skip / 0 fail
 ```
 
 - **必须带 `--test-isolation=none`**，否则 spawn EPERM
@@ -89,7 +89,7 @@ node --test --test-isolation=none      # 必须 275 项 / 273 pass / 2 skip / 0 
 | 0.23.0 | `ff6f3c3` | **知识库→记录**：删共享层、日志改模型主动写、工具合并 `record_*` |
 | 0.23.1 | `9582a1f` | 修记录面板日志页 endpoint |
 
-设计依据见 [docs/DECISIONS.md](docs/DECISIONS.md) 的 D40–D47。
+设计依据见 [docs/DECISIONS.md](docs/DECISIONS.md) 的 D40–D48。分流规则见 [docs/TRIAGE.md](docs/TRIAGE.md)。
 
 ---
 
