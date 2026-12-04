@@ -168,6 +168,19 @@ window.__ModuleLoader__.load({
       'kb.bodyTooLarge': '正文太大（上限 64KB）',
       'kb.titleRequired': '标题不能为空',
       'kb.snippet': '摘要',
+      'journal.open': '日志',
+      'journal.title': '每日日志',
+      'journal.hint': '只追加的流水账：记「什么时候做了什么」。不参与注入，只供回看。',
+      'journal.empty': '这个工作区还没有日志。',
+      'journal.days': '有记录的日期',
+      'journal.addPlaceholder': '记一条：今天做了什么…',
+      'journal.add': '追加',
+      'journal.appended': '已追加',
+      'journal.deduped': '今天已有同样的记录',
+      'journal.searchPlaceholder': '在日志里搜…',
+      'journal.searchHit': '命中 {n} 条',
+      'journal.searchMiss': '没有匹配「{q}」的记录',
+      'journal.none': '这一天没有记录',
       'kb.sharedTitle': '共享（跨工作区）',
       'kb.pending': '待确认（模型提交，接受后才进共享知识库）',
       'kb.accept': '接受',
@@ -322,6 +335,19 @@ window.__ModuleLoader__.load({
       'kb.bodyTooLarge': 'Body too large (64KB max)',
       'kb.titleRequired': 'Title is required',
       'kb.snippet': 'Snippet',
+      'journal.open': 'Journal',
+      'journal.title': 'Daily journal',
+      'journal.hint': 'Append-only log of what happened when. Never injected; only for looking back.',
+      'journal.empty': 'No journal entries in this workspace yet.',
+      'journal.days': 'Days with entries',
+      'journal.addPlaceholder': 'Record a line: what did you do today…',
+      'journal.add': 'Append',
+      'journal.appended': 'Appended',
+      'journal.deduped': 'Same entry already recorded today',
+      'journal.searchPlaceholder': 'Search the journal…',
+      'journal.searchHit': '{n} match(es)',
+      'journal.searchMiss': 'No entry matches “{q}”',
+      'journal.none': 'Nothing recorded on this day',
       'kb.sharedTitle': 'Shared (all workspaces)',
       'kb.pending': 'Pending (submitted by the model; accept to publish)',
       'kb.accept': 'Accept',
@@ -461,6 +487,10 @@ window.__ModuleLoader__.load({
       'padding-top:10px;margin-top:8px}',
       '.lc-kbDocHead{display:flex;align-items:center;justify-content:space-between;gap:8px}',
       '.lc-kbLinks{display:flex;flex-wrap:wrap;align-items:center;gap:8px}',
+      // 每日日志：等宽流水账，日期标题加重
+      '.lc-journal{margin-top:8px;max-height:280px;overflow:auto;font-size:12px;line-height:20px}',
+      '.lc-journalHead{font-weight:600;margin:8px 0 4px;color:var(--dsw-alias-label-primary,#111)}',
+      '.lc-journalLine{white-space:pre-wrap;color:var(--dsw-alias-label-primary,#111)}',
     ].join('');
 
     /** 只替换 `{name}`；locale 服务自身通常也会插值，这里兜底。 */
@@ -1013,6 +1043,220 @@ window.__ModuleLoader__.load({
       instructions: '',
       persona: '',
     };
+
+    /**
+     * 每日日志面板：按天看流水账 + 手动追加一条。
+     *
+     * 与记忆/知识库刻意分开：那两者是「想清楚才写」的策展内容，
+     * 日志是「发生过就记」的时间线，所以这里没有任何注入相关的提示。
+     */
+    function JournalPanel(props) {
+      const textRef = React.useRef(null);
+      textRef.current = makeText(props);
+      const t = textRef.current;
+      const [open, setOpen] = React.useState(false);
+      const [data, setData] = React.useState(null);
+      const [phase, setPhase] = React.useState('idle');
+      const [notice, setNotice] = React.useState(null);
+      const [busy, setBusy] = React.useState(false);
+      const [date, setDate] = React.useState(null);
+      const [q, setQ] = React.useState('');
+      const [draft, setDraft] = React.useState('');
+      const alive = React.useRef(true);
+
+      React.useEffect(() => {
+        alive.current = true;
+        return () => {
+          alive.current = false;
+        };
+      }, []);
+
+      const load = React.useCallback(async (targetDate, options = {}) => {
+        if (options.silent !== true) setPhase('loading');
+        try {
+          const query = targetDate ? `?date=${encodeURIComponent(targetDate)}` : '';
+          const result = await request('GET', `/journal${query}`);
+          if (!alive.current) return;
+          setData(result);
+          setDate(result?.date ?? null);
+          setPhase('ready');
+        } catch (error) {
+          if (alive.current) {
+            setPhase('error');
+            setNotice({ ok: false, text: t('kb.error', { message: messageOf(error) }) });
+          }
+        }
+      }, []);
+
+      React.useEffect(() => {
+        if (!open) return undefined;
+        void load(date);
+        return undefined;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [open]);
+
+      const append = () =>
+        act(async () => {
+          const text = draft.trim();
+          if (!text) return;
+          const result = await request('POST', '/journal/append', { text, source: 'manual' });
+          if (!alive.current) return;
+          setDraft('');
+          setNotice({ ok: true, text: result?.result?.deduped ? t('journal.deduped') : t('journal.appended') });
+          await load(data?.date ?? null, { silent: true });
+        });
+
+      const act = (fn) => async () => {
+        setBusy(true);
+        try {
+          await fn();
+        } catch (error) {
+          if (alive.current) setNotice({ ok: false, text: t('kb.error', { message: messageOf(error) }) });
+        } finally {
+          if (alive.current) setBusy(false);
+        }
+      };
+
+      const pickDay = (next) => {
+        setDate(next);
+        void load(next);
+      };
+
+      const body = data?.text ?? '';
+      const lines = body.split('\n').filter((line) => line.trim() !== '');
+      const needle = q.trim().toLowerCase();
+      const shown = needle
+        ? lines.filter((line) => line.startsWith('- ') && line.toLowerCase().includes(needle))
+        : lines;
+      const dayList = data?.days ?? [];
+
+      return h(
+        'div',
+        { className: 'lc-navWrap' },
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'lc-nav',
+            onClick: () => setOpen(true),
+            title: t('journal.title'),
+            'data-lc-nav': 'journal',
+          },
+          h('span', null, t('journal.open')),
+        ),
+        !open
+          ? null
+          : h(
+              'div',
+              { className: 'lc-scrim', role: 'presentation' },
+              h(
+                'div',
+                { className: 'lc-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('journal.title') },
+                h(
+                  'div',
+                  { className: 'lc-dialogHead' },
+                  h('span', { className: 'lc-title' }, t('journal.title')),
+                  h(
+                    'span',
+                    { className: 'lc-actions' },
+                    h('button', { type: 'button', className: 'lc-btn', disabled: busy, onClick: () => void load(date) }, t('panel.refresh')),
+                    h('button', { type: 'button', className: 'lc-btn', onClick: () => setOpen(false) }, t('panel.close')),
+                  ),
+                ),
+                h(
+                  'div',
+                  { className: 'lc-dialogBody' },
+                  h('p', { className: 'lc-hint' }, t('journal.hint')),
+                  notice ? h('p', { className: notice.ok ? 'lc-formHint' : 'lc-formHint lc-badgeWarn' }, notice.text) : null,
+                  // 手动追加一条
+                  h(
+                    'div',
+                    { className: 'lc-add' },
+                    h('textarea', {
+                      className: 'lc-textarea',
+                      value: draft,
+                      placeholder: t('journal.addPlaceholder'),
+                      onChange: (e) => setDraft(e && e.target ? e.target.value : ''),
+                      'data-lc-field': 'journal-draft',
+                      style: { minHeight: '44px' },
+                    }),
+                    h(
+                      'button',
+                      { type: 'button', className: 'lc-btn', disabled: busy || draft.trim() === '', onClick: () => void append() },
+                      t('journal.add'),
+                    ),
+                  ),
+                  // 日期选择 + 搜索
+                  dayList.length === 0
+                    ? h('p', { className: 'lc-status' }, t('journal.empty'))
+                    : h(
+                        'div',
+                        null,
+                        h(
+                          'div',
+                          { className: 'lc-groupTitle' },
+                          `${t('journal.days')}（${dayList.length}）`,
+                        ),
+                        h(
+                          'div',
+                          { className: 'lc-tags' },
+                          dayList.map((day) =>
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                key: day.date,
+                                className: day.date === date ? 'lc-btn' : 'lc-linkBtn',
+                                disabled: busy,
+                                onClick: () => pickDay(day.date),
+                              },
+                              day.date,
+                            ),
+                          ),
+                        ),
+                        h(
+                          'div',
+                          { className: 'lc-search' },
+                          h('input', {
+                            className: 'lc-input',
+                            type: 'search',
+                            value: q,
+                            placeholder: t('journal.searchPlaceholder'),
+                            onChange: (e) => setQ(e && e.target ? e.target.value : ''),
+                            'data-lc-field': 'journal-search',
+                          }),
+                          needle
+                            ? h(
+                                'span',
+                                { className: 'lc-formHint' },
+                                shown.length > 0
+                                  ? t('journal.searchHit', { n: shown.length })
+                                  : t('journal.searchMiss', { q }),
+                              )
+                            : null,
+                        ),
+                        h(
+                          'div',
+                          { className: 'lc-journal' },
+                          shown.length === 0
+                            ? h('p', { className: 'lc-status' }, needle ? t('journal.searchMiss', { q }) : t('journal.none'))
+                            : shown.map((line, index) =>
+                                h(
+                                  'div',
+                                  {
+                                    key: `${index}-${line.slice(0, 16)}`,
+                                    className: line.startsWith('#') ? 'lc-journalHead' : 'lc-journalLine',
+                                  },
+                                  line.startsWith('# ') ? line.slice(2) : line.startsWith('- ') ? line.slice(2) : line,
+                                ),
+                              ),
+                        ),
+                      ),
+                ),
+              ),
+            ),
+      );
+    }
 
     /**
      * 工作区知识库面板：长文档的浏览 / 搜索 / 编辑 / 历史版本。
@@ -2286,6 +2530,19 @@ window.__ModuleLoader__.load({
             locale: NS,
           },
           KbPanel,
+        ),
+      );
+
+      // 每日日志：只追加的流水账，不注入（见 D44）。
+      ctx.slots.inject('sidebar.footer.action', () =>
+        ctx.slots.register(
+          {
+            name: 'sidebar.footer.action',
+            id: 'lifecycle-cache-journal',
+            order: 44,
+            locale: NS,
+          },
+          JournalPanel,
         ),
       );
     }

@@ -29,6 +29,9 @@ import {
   createKnowledgeSearchTool,
   createKnowledgeReadTool,
   createKnowledgeWriteTool,
+  createJournalAppendTool,
+  createJournalReadTool,
+  createJournalSearchTool,
 } from './lib/host/tools.js';
 import { SessionWatcher } from './lib/host/session-watcher.js';
 import { registerWebApi } from './lib/host/web-api.js';
@@ -81,6 +84,10 @@ export function apply(ctx, config = {}) {
     disposers.push(ctx.tools.register(createKnowledgeSearchTool(runtime)));
     disposers.push(ctx.tools.register(createKnowledgeReadTool(runtime)));
     disposers.push(ctx.tools.register(createKnowledgeWriteTool(runtime)));
+    // 每日日志：只追加、不注入（见 D44）。
+    disposers.push(ctx.tools.register(createJournalAppendTool(runtime)));
+    disposers.push(ctx.tools.register(createJournalReadTool(runtime)));
+    disposers.push(ctx.tools.register(createJournalSearchTool(runtime)));
     return () => {
       for (const d of disposers.reverse()) {
         try {
@@ -209,12 +216,25 @@ export function apply(ctx, config = {}) {
 
     // 注入发生在 systemPrompt 组装期，那里拿不到当前请求的消息，
     // 所以在这里先记下“该工作区最近一条用户消息”，供注入时做相关度排序。
+    //
+    // 顺带记每日日志（只追加）：用户问了什么、助手答了什么，按天留痕。
+    // 助手回答只截前 200 字——日志是「今天干了什么」的索引，不是对话备份。
     if (typeof agent.ctx.on === 'function') {
       try {
         agent.ctx.on('session/event', (session, event) => {
-          if (!event || event.type !== 'user/message') return;
-          const text = textOfMessage(event.data);
-          if (text) runtime.rememberHint(workspaceId, text);
+          if (!event) return;
+          if (event.type === 'user/message') {
+            const text = textOfMessage(event.data);
+            if (!text) return;
+            runtime.rememberHint(workspaceId, text);
+            runtime.noteJournal(workspaceId, text.slice(0, 200), 'user');
+            return;
+          }
+          if (event.type === 'turn/end') {
+            // 一轮结束记一条，避免把每条 assistant/message 都写进去。
+            const reason = event.data?.reason?.kind ?? 'done';
+            runtime.noteJournal(workspaceId, `一轮结束（${reason}）`, 'turn');
+          }
         });
       } catch (err) {
         runtime.diagnostics.push(`agent hint listener: ${err?.message ?? err}`);
