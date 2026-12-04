@@ -1084,7 +1084,7 @@ window.__ModuleLoader__.load({
           if (!workspace) return;
           try {
             const query = targetDate ? `?date=${encodeURIComponent(targetDate)}` : '';
-            const result = await request('GET', `/journal${query}`);
+            const result = await request('GET', `/record${query}`);
             if (!alive.current) return;
             setData(result);
             setDate(result?.date ?? null);
