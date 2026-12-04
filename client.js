@@ -181,6 +181,8 @@ window.__ModuleLoader__.load({
       'journal.searchHit': '命中 {n} 条',
       'journal.searchMiss': '没有匹配「{q}」的记录',
       'journal.none': '这一天没有记录',
+      'kb.tabDocs': '文档',
+      'kb.tabJournal': '日志',
       'kb.sharedTitle': '共享（跨工作区）',
       'kb.pending': '待确认（模型提交，接受后才进共享知识库）',
       'kb.accept': '接受',
@@ -348,6 +350,8 @@ window.__ModuleLoader__.load({
       'journal.searchHit': '{n} match(es)',
       'journal.searchMiss': 'No entry matches “{q}”',
       'journal.none': 'Nothing recorded on this day',
+      'kb.tabDocs': 'Docs',
+      'kb.tabJournal': 'Journal',
       'kb.sharedTitle': 'Shared (all workspaces)',
       'kb.pending': 'Pending (submitted by the model; accept to publish)',
       'kb.accept': 'Accept',
@@ -491,6 +495,11 @@ window.__ModuleLoader__.load({
       '.lc-journal{margin-top:8px;max-height:280px;overflow:auto;font-size:12px;line-height:20px}',
       '.lc-journalHead{font-weight:600;margin:8px 0 4px;color:var(--dsw-alias-label-primary,#111)}',
       '.lc-journalLine{white-space:pre-wrap;color:var(--dsw-alias-label-primary,#111)}',
+      // 知识库两页 tab
+      '.lc-tabs{display:flex;gap:6px;border-bottom:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));margin-bottom:10px}',
+      '.lc-tab{padding:5px 10px;border:none;border-bottom:2px solid transparent;background:transparent;cursor:pointer;',
+      'font-size:13px;color:var(--dsw-alias-label-secondary,#555)}',
+      '.lc-tabActive{color:var(--dsw-alias-label-primary,#111);border-bottom-color:var(--dsw-alias-accent,rgba(0,0,0,.55));font-weight:600}',
     ].join('');
 
     /** 只替换 `{name}`；locale 服务自身通常也会插值，这里兜底。 */
@@ -1045,18 +1054,17 @@ window.__ModuleLoader__.load({
     };
 
     /**
-     * 每日日志面板：按天看流水账 + 手动追加一条。
+     * 知识库的「日志」页：流水账（只追加）。
      *
-     * 与记忆/知识库刻意分开：那两者是「想清楚才写」的策展内容，
-     * 日志是「发生过就记」的时间线，所以这里没有任何注入相关的提示。
+     * 单独抽成组件而不是塞进 KbPanel：日志自己有日期/搜索/草稿三套状态，
+     * 混进文档那套 state 里会互相干扰（切 tab 时文档的 form/sel 还得清）。
      */
-    function JournalPanel(props) {
+    function JournalTab(props) {
       const textRef = React.useRef(null);
       textRef.current = makeText(props);
       const t = textRef.current;
-      const [open, setOpen] = React.useState(false);
+      const workspace = props.workspace ?? '';
       const [data, setData] = React.useState(null);
-      const [phase, setPhase] = React.useState('idle');
       const [notice, setNotice] = React.useState(null);
       const [busy, setBusy] = React.useState(false);
       const [date, setDate] = React.useState(null);
@@ -1071,45 +1079,36 @@ window.__ModuleLoader__.load({
         };
       }, []);
 
-      const load = React.useCallback(async (targetDate, options = {}) => {
-        if (options.silent !== true) setPhase('loading');
-        try {
-          const query = targetDate ? `?date=${encodeURIComponent(targetDate)}` : '';
-          const result = await request('GET', `/journal${query}`);
-          if (!alive.current) return;
-          setData(result);
-          setDate(result?.date ?? null);
-          setPhase('ready');
-        } catch (error) {
-          if (alive.current) {
-            setPhase('error');
-            setNotice({ ok: false, text: t('kb.error', { message: messageOf(error) }) });
+      const load = React.useCallback(
+        async (targetDate) => {
+          if (!workspace) return;
+          try {
+            const query = targetDate ? `?date=${encodeURIComponent(targetDate)}` : '';
+            const result = await request('GET', `/journal${query}`);
+            if (!alive.current) return;
+            setData(result);
+            setDate(result?.date ?? null);
+          } catch (error) {
+            if (alive.current) setNotice({ ok: false, text: t('kb.error', { message: messageOf(error) }) });
           }
-        }
-      }, []);
+        },
+        [workspace],
+      );
 
       React.useEffect(() => {
-        if (!open) return undefined;
-        void load(date);
-        return undefined;
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-      }, [open]);
+        void load(null);
+      }, [load]);
 
-      const append = () =>
-        act(async () => {
-          const text = draft.trim();
-          if (!text) return;
+      const append = async () => {
+        const text = draft.trim();
+        if (!text) return;
+        setBusy(true);
+        try {
           const result = await request('POST', '/journal/append', { text, source: 'manual' });
           if (!alive.current) return;
           setDraft('');
           setNotice({ ok: true, text: result?.result?.deduped ? t('journal.deduped') : t('journal.appended') });
-          await load(data?.date ?? null, { silent: true });
-        });
-
-      const act = (fn) => async () => {
-        setBusy(true);
-        try {
-          await fn();
+          await load(data?.date ?? null);
         } catch (error) {
           if (alive.current) setNotice({ ok: false, text: t('kb.error', { message: messageOf(error) }) });
         } finally {
@@ -1117,152 +1116,104 @@ window.__ModuleLoader__.load({
         }
       };
 
-      const pickDay = (next) => {
-        setDate(next);
-        void load(next);
-      };
-
-      const body = data?.text ?? '';
-      const lines = body.split('\n').filter((line) => line.trim() !== '');
+      if (!workspace) return h('p', { className: 'lc-status' }, t('journal.empty'));
+      const lines = (data?.text ?? '').split('\n').filter((line) => line.trim() !== '');
       const needle = q.trim().toLowerCase();
-      const shown = needle
-        ? lines.filter((line) => line.startsWith('- ') && line.toLowerCase().includes(needle))
-        : lines;
+      const shown = needle ? lines.filter((line) => line.startsWith('- ') && line.toLowerCase().includes(needle)) : lines;
       const dayList = data?.days ?? [];
 
       return h(
         'div',
-        { className: 'lc-navWrap' },
+        null,
+        h('p', { className: 'lc-hint' }, t('journal.hint')),
+        notice ? h('p', { className: notice.ok ? 'lc-formHint' : 'lc-formHint lc-badgeWarn' }, notice.text) : null,
         h(
-          'button',
-          {
-            type: 'button',
-            className: 'lc-nav',
-            onClick: () => setOpen(true),
-            title: t('journal.title'),
-            'data-lc-nav': 'journal',
-          },
-          h('span', null, t('journal.open')),
+          'div',
+          { className: 'lc-add' },
+          h('textarea', {
+            className: 'lc-textarea',
+            value: draft,
+            placeholder: t('journal.addPlaceholder'),
+            onChange: (e) => setDraft(e && e.target ? e.target.value : ''),
+            'data-lc-field': 'journal-draft',
+            style: { minHeight: '44px' },
+          }),
+          h(
+            'button',
+            { type: 'button', className: 'lc-btn', disabled: busy || draft.trim() === '', onClick: () => void append() },
+            t('journal.add'),
+          ),
         ),
-        !open
-          ? null
+        dayList.length === 0
+          ? h('p', { className: 'lc-status' }, t('journal.empty'))
           : h(
               'div',
-              { className: 'lc-scrim', role: 'presentation' },
+              null,
+              h('div', { className: 'lc-groupTitle' }, `${t('journal.days')}（${dayList.length}）`),
               h(
                 'div',
-                { className: 'lc-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('journal.title') },
-                h(
-                  'div',
-                  { className: 'lc-dialogHead' },
-                  h('span', { className: 'lc-title' }, t('journal.title')),
+                { className: 'lc-tags' },
+                dayList.map((day) =>
                   h(
-                    'span',
-                    { className: 'lc-actions' },
-                    h('button', { type: 'button', className: 'lc-btn', disabled: busy, onClick: () => void load(date) }, t('panel.refresh')),
-                    h('button', { type: 'button', className: 'lc-btn', onClick: () => setOpen(false) }, t('panel.close')),
+                    'button',
+                    {
+                      type: 'button',
+                      key: day.date,
+                      className: day.date === date ? 'lc-btn' : 'lc-linkBtn',
+                      disabled: busy,
+                      onClick: () => {
+                        setDate(day.date);
+                        void load(day.date);
+                      },
+                    },
+                    day.date,
                   ),
                 ),
-                h(
-                  'div',
-                  { className: 'lc-dialogBody' },
-                  h('p', { className: 'lc-hint' }, t('journal.hint')),
-                  notice ? h('p', { className: notice.ok ? 'lc-formHint' : 'lc-formHint lc-badgeWarn' }, notice.text) : null,
-                  // 手动追加一条
-                  h(
-                    'div',
-                    { className: 'lc-add' },
-                    h('textarea', {
-                      className: 'lc-textarea',
-                      value: draft,
-                      placeholder: t('journal.addPlaceholder'),
-                      onChange: (e) => setDraft(e && e.target ? e.target.value : ''),
-                      'data-lc-field': 'journal-draft',
-                      style: { minHeight: '44px' },
-                    }),
-                    h(
-                      'button',
-                      { type: 'button', className: 'lc-btn', disabled: busy || draft.trim() === '', onClick: () => void append() },
-                      t('journal.add'),
-                    ),
-                  ),
-                  // 日期选择 + 搜索
-                  dayList.length === 0
-                    ? h('p', { className: 'lc-status' }, t('journal.empty'))
-                    : h(
+              ),
+              h(
+                'div',
+                { className: 'lc-search' },
+                h('input', {
+                  className: 'lc-input',
+                  type: 'search',
+                  value: q,
+                  placeholder: t('journal.searchPlaceholder'),
+                  onChange: (e) => setQ(e && e.target ? e.target.value : ''),
+                  'data-lc-field': 'journal-search',
+                }),
+                needle
+                  ? h(
+                      'span',
+                      { className: 'lc-formHint' },
+                      shown.length > 0 ? t('journal.searchHit', { n: shown.length }) : t('journal.searchMiss', { q }),
+                    )
+                  : null,
+              ),
+              h(
+                'div',
+                { className: 'lc-journal' },
+                shown.length === 0
+                  ? h('p', { className: 'lc-status' }, needle ? t('journal.searchMiss', { q }) : t('journal.none'))
+                  : shown.map((line, index) =>
+                      h(
                         'div',
-                        null,
-                        h(
-                          'div',
-                          { className: 'lc-groupTitle' },
-                          `${t('journal.days')}（${dayList.length}）`,
-                        ),
-                        h(
-                          'div',
-                          { className: 'lc-tags' },
-                          dayList.map((day) =>
-                            h(
-                              'button',
-                              {
-                                type: 'button',
-                                key: day.date,
-                                className: day.date === date ? 'lc-btn' : 'lc-linkBtn',
-                                disabled: busy,
-                                onClick: () => pickDay(day.date),
-                              },
-                              day.date,
-                            ),
-                          ),
-                        ),
-                        h(
-                          'div',
-                          { className: 'lc-search' },
-                          h('input', {
-                            className: 'lc-input',
-                            type: 'search',
-                            value: q,
-                            placeholder: t('journal.searchPlaceholder'),
-                            onChange: (e) => setQ(e && e.target ? e.target.value : ''),
-                            'data-lc-field': 'journal-search',
-                          }),
-                          needle
-                            ? h(
-                                'span',
-                                { className: 'lc-formHint' },
-                                shown.length > 0
-                                  ? t('journal.searchHit', { n: shown.length })
-                                  : t('journal.searchMiss', { q }),
-                              )
-                            : null,
-                        ),
-                        h(
-                          'div',
-                          { className: 'lc-journal' },
-                          shown.length === 0
-                            ? h('p', { className: 'lc-status' }, needle ? t('journal.searchMiss', { q }) : t('journal.none'))
-                            : shown.map((line, index) =>
-                                h(
-                                  'div',
-                                  {
-                                    key: `${index}-${line.slice(0, 16)}`,
-                                    className: line.startsWith('#') ? 'lc-journalHead' : 'lc-journalLine',
-                                  },
-                                  line.startsWith('# ') ? line.slice(2) : line.startsWith('- ') ? line.slice(2) : line,
-                                ),
-                              ),
-                        ),
+                        {
+                          key: `${index}-${line.slice(0, 16)}`,
+                          className: line.startsWith('#') ? 'lc-journalHead' : 'lc-journalLine',
+                        },
+                        line.startsWith('# ') ? line.slice(2) : line.startsWith('- ') ? line.slice(2) : line,
                       ),
-                ),
+                    ),
               ),
             ),
       );
     }
 
     /**
-     * 工作区知识库面板：长文档的浏览 / 搜索 / 编辑 / 历史版本。
+     * 工作区知识库面板：整理稿（文档）+ 流水账（日志）两页。
      *
-     * 与「记忆」面板分开：记忆是一句话事实（自动注入），知识库是长文档
-     * （只把标题索引给模型，正文靠工具按需取）。所以这里没有“注入”相关的东西。
+     * 两者同属「工作区知识库」这一层：日志是原料（只追加），文档是从原料里
+     * 蒸馏出的成品（可编辑、有版本）。所以放在同一个入口的两个 tab 里。
      */
     function KbPanel(props) {
       const textRef = React.useRef(null);
@@ -1278,6 +1229,11 @@ window.__ModuleLoader__.load({
       const [doc, setDoc] = React.useState(null);
       const [form, setForm] = React.useState(null);
       const [confirmId, setConfirmId] = React.useState(null);
+      /**
+       * 知识库分两页：docs = 整理稿（文档，可编辑有版本），journal = 流水账（只追加）。
+       * 两者同属「工作区知识库」这一层：日志是原料，文档是从原料里蒸馏出的成品。
+       */
+      const [tab, setTab] = React.useState('docs');
       const alive = React.useRef(true);
 
       React.useEffect(() => {
@@ -1673,11 +1629,44 @@ window.__ModuleLoader__.load({
                 h(
                   'div',
                   { className: 'lc-dialogBody' },
-                  h('p', { className: 'lc-hint' }, t('kb.hint')),
-                  notice ? h('p', { className: notice.ok ? 'lc-formHint' : 'lc-formHint lc-badgeWarn' }, notice.text) : null,
-                  formBlock,
-                  form ? null : docBlock,
-                  form ? null : listBlock,
+                  // 两页：文档（蒸馏成品）/ 日志（流水原料）
+                  h(
+                    'div',
+                    { className: 'lc-tabs' },
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: tab === 'docs' ? 'lc-tab lc-tabActive' : 'lc-tab',
+                        onClick: () => setTab('docs'),
+                        'data-lc-tab': 'docs',
+                      },
+                      t('kb.tabDocs'),
+                    ),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: tab === 'journal' ? 'lc-tab lc-tabActive' : 'lc-tab',
+                        onClick: () => setTab('journal'),
+                        'data-lc-tab': 'journal',
+                      },
+                      t('kb.tabJournal'),
+                    ),
+                  ),
+                  tab === 'journal'
+                    ? h(JournalTab, {
+                        workspace: sel?.workspaceId ?? data?.current ?? data?.workspaces?.[0]?.workspaceId ?? '',
+                      })
+                    : h(
+                        'div',
+                        null,
+                        h('p', { className: 'lc-hint' }, t('kb.hint')),
+                        notice ? h('p', { className: notice.ok ? 'lc-formHint' : 'lc-formHint lc-badgeWarn' }, notice.text) : null,
+                        formBlock,
+                        form ? null : docBlock,
+                        form ? null : listBlock,
+                      ),
                 ),
               ),
             ),
@@ -2530,19 +2519,6 @@ window.__ModuleLoader__.load({
             locale: NS,
           },
           KbPanel,
-        ),
-      );
-
-      // 每日日志：只追加的流水账，不注入（见 D44）。
-      ctx.slots.inject('sidebar.footer.action', () =>
-        ctx.slots.register(
-          {
-            name: 'sidebar.footer.action',
-            id: 'lifecycle-cache-journal',
-            order: 44,
-            locale: NS,
-          },
-          JournalPanel,
         ),
       );
     }
