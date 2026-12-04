@@ -12,7 +12,7 @@ DSH（WorkBuddy）的插件包，干三件事：
 2. **记忆系统**：跨会话的一句话事实，注入 system prompt
 3. **记录系统**：工作区日志（只追加）+ 笔记（蒸馏沉淀），不注入
 
-仓库：`C:\Users\Admin2\.sclaw\workspace\lifecycle-cache-cleaner`
+仓库：`<repo>`
 远端：`github.com/ccr-wer/dsh-Lifecycle-Cache-Cleaner`，分支 `main`
 HEAD：`9582a1f`（0.23.1）｜工作树干净｜**本地领先 origin 5 个提交**
 npm latest：`0.17.1`（**落后 5 个版本**，见第七节）
@@ -127,7 +127,7 @@ git push origin --tags
 
 ### 2. profile 里的版本是**手工 robocopy 覆盖**的
 
-`C:\Users\Admin2\.dsh\profiles\desktop\node_modules\dsh-lifecycle-cache-cleaner`
+`<DSH_HOME>/profiles/desktop/node_modules/dsh-lifecycle-cache-cleaner`
 不是正式安装。发 npm 后请在插件管理器里**重装一次**，让 profile 用上正式包。
 
 ### 3. 蒸馏流程（做了一半）
@@ -160,7 +160,7 @@ WorkBuddy 有"跨会话搜具体事件"，我们没有。
 5. **改了宿主侧代码必须重启 DSH**；客户端代码刷新页面即可。
    验证前先看安装目录的 `package.json` 版本号——profile 里是 npm 版本，不是本仓库。
 
-6. **测试不要碰真实数据**：`C:\Users\Admin2\.dsh\memory\*.json`。
+6. **测试不要碰真实数据**：`<DSH_HOME>/memory/*.json`。
 
 ---
 
