@@ -50,7 +50,8 @@
     "worklog.js",
     "lib/",
     "adapters/",
-    "docs/"
+    "docs/",
+    "!docs/HANDOFF.md"
   ],
   "scripts": {
     "test": "node --test",

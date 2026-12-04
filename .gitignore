@@ -28,3 +28,6 @@ memory/
 .idea/
 .DS_Store
 Thumbs.db
+
+# 交接文档：只留本地，不入库、不入包
+docs/HANDOFF.md
