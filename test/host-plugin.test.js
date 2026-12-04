@@ -90,7 +90,7 @@ test('H1 apply 注册两个工具并保持定义可注册', () => {
   const { ctx, tools } = makeCtx();
   apply(ctx, { rootDir: tmpRoot(), engine: { kind: 'none' } });
 
-  assert.deepEqual([...tools.keys()].sort(), ['journal_append', 'journal_read', 'journal_search', 'knowledge_read', 'knowledge_search', 'knowledge_write', 'lifecycle_cache_clean', 'lifecycle_cache_status', 'lifecycle_memory_propose', 'lifecycle_memory_remember', 'lifecycle_memory_search']);
+  assert.deepEqual([...tools.keys()].sort(), ['lifecycle_cache_clean', 'lifecycle_cache_status', 'lifecycle_memory_propose', 'lifecycle_memory_remember', 'lifecycle_memory_search', 'record_log_append', 'record_log_read', 'record_log_search', 'record_note_read', 'record_note_search', 'record_note_write']);
   for (const def of tools.values()) {
     assert.equal(typeof def.execute, 'function');
     assert.equal(typeof def.output.render, 'function');
@@ -216,7 +216,7 @@ test('H10 未注入时读取 ctx.systemPrompt 不得被触发（重现 cannot ge
   });
 
   assert.doesNotThrow(() => apply(ctx, { rootDir: tmpRoot(), engine: { kind: 'none' } }));
-  assert.deepEqual(seen.sort(), ['journal_append', 'journal_read', 'journal_search', 'knowledge_read', 'knowledge_search', 'knowledge_write', 'lifecycle_cache_clean', 'lifecycle_cache_status', 'lifecycle_memory_propose', 'lifecycle_memory_remember', 'lifecycle_memory_search']);
+  assert.deepEqual(seen.sort(), ['lifecycle_cache_clean', 'lifecycle_cache_status', 'lifecycle_memory_propose', 'lifecycle_memory_remember', 'lifecycle_memory_search', 'record_log_append', 'record_log_read', 'record_log_search', 'record_note_read', 'record_note_search', 'record_note_write']);
 });
 
 test('H11 ctx.inject 存在但服务缺席时，不注册 section 也不抛', () => {

@@ -144,11 +144,11 @@ window.__ModuleLoader__.load({
       'memory.searchPlaceholder': '搜索记忆（标题或内容）…',
       'memory.searchHit': '匹配 {n} 条',
       'memory.searchMiss': '没有匹配「{q}」的记忆',
-      'kb.open': '知识库',
-      'kb.title': '工作区知识库',
-      'kb.hint': '长文档放这里：正文不参与注入，只把标题索引给模型，需要时靠检索取全文。',
-      'kb.empty': '这个工作区还没有文档。',
-      'kb.new': '新建文档',
+      'kb.open': '记录',
+      'kb.title': '工作区记录',
+      'kb.hint': '笔记放这里：正文不参与注入，只把标题索引给模型，需要时靠检索取全文。日志是原料，攒够了蒸馏成笔记。',
+      'kb.empty': '这个工作区还没有笔记。',
+      'kb.new': '新建笔记',
       'kb.searchPlaceholder': '搜索标题 / 标签 / 正文…',
       'kb.save': '保存',
       'kb.cancel': '取消',
@@ -313,11 +313,11 @@ window.__ModuleLoader__.load({
       'memory.searchPlaceholder': 'Search memory (text)…',
       'memory.searchHit': '{n} match(es)',
       'memory.searchMiss': 'No memory matches “{q}”',
-      'kb.open': 'Knowledge',
-      'kb.title': 'Workspace knowledge base',
-      'kb.hint': 'Long documents live here: bodies are never injected, only the title index is. The model fetches full text on demand.',
-      'kb.empty': 'No documents in this workspace yet.',
-      'kb.new': 'New document',
+      'kb.open': 'Records',
+      'kb.title': 'Workspace records',
+      'kb.hint': 'Notes live here: bodies are never injected, only the title index is. Logs are raw material — distill them into notes over time.',
+      'kb.empty': 'No notes in this workspace yet.',
+      'kb.new': 'New note',
       'kb.searchPlaceholder': 'Search title / tags / body…',
       'kb.save': 'Save',
       'kb.cancel': 'Cancel',
@@ -1104,7 +1104,7 @@ window.__ModuleLoader__.load({
         if (!text) return;
         setBusy(true);
         try {
-          const result = await request('POST', '/journal/append', { text, source: 'manual' });
+          const result = await request('POST', '/record/log', { text, source: 'manual' });
           if (!alive.current) return;
           setDraft('');
           setNotice({ ok: true, text: result?.result?.deduped ? t('journal.deduped') : t('journal.appended') });
@@ -1246,7 +1246,7 @@ window.__ModuleLoader__.load({
       const load = React.useCallback(async (options = {}) => {
         if (options.silent !== true) setPhase('loading');
         try {
-          const result = await request('GET', '/kb');
+          const result = await request('GET', '/record');
           if (!alive.current) return;
           setData(result);
           setPhase('ready');
@@ -1268,7 +1268,7 @@ window.__ModuleLoader__.load({
         setBusy(true);
         setNotice(null);
         try {
-          const result = await request('GET', `/kb/doc?workspace=${encodeURIComponent(workspaceId)}&id=${encodeURIComponent(id)}`);
+          const result = await request('GET', `/record/note?workspace=${encodeURIComponent(workspaceId)}&id=${encodeURIComponent(id)}`);
           if (!alive.current) return;
           setSel({ workspaceId, id });
           setDoc(result);
@@ -1282,7 +1282,7 @@ window.__ModuleLoader__.load({
 
       const startCreate = (targetWorkspace = null) => {
         const workspaceId =
-          targetWorkspace ?? sel?.workspaceId ?? data?.current ?? data?.workspaces?.[0]?.workspaceId ?? '';
+          targetWorkspace ?? sel?.workspaceId ?? data?.workspaceId ?? data?.workspaces?.[0]?.workspaceId ?? '';
         setSel({ workspaceId, id: null });
         setDoc(null);
         setForm({ id: null, workspaceId, title: '', tags: '', body: '' });
@@ -1292,11 +1292,11 @@ window.__ModuleLoader__.load({
       const startEdit = () => {
         if (!doc) return;
         setForm({
-          id: doc.doc.id,
+          id: doc.note.id,
           workspaceId: sel.workspaceId,
-          title: doc.doc.title,
-          tags: (doc.doc.tags ?? []).join(', '),
-          body: doc.doc.body,
+          title: doc.note.title,
+          tags: (doc.note.tags ?? []).join(', '),
+          body: doc.note.body,
         });
         setNotice(null);
       };
@@ -1312,31 +1312,19 @@ window.__ModuleLoader__.load({
             body: String(form.body),
           };
           if (form.id) payload.id = form.id;
-          const result = await request('POST', '/kb/write', payload);
+          const result = await request('POST', '/record/note', payload);
           if (!alive.current) return;
-          const savedId = result?.result?.doc?.id ?? form.id;
+          const savedId = result?.result?.note?.id ?? form.id;
           setForm(null);
           await load({ silent: true });
           if (savedId) await openDoc(form.workspaceId, savedId);
         });
 
-      const acceptDraft = (id) =>
-        act(async () => {
-          await request('POST', '/kb/pending/accept', { id });
-          if (!alive.current) return;
-          await load({ silent: true });
-        });
-
-      const rejectDraft = (id) =>
-        act(async () => {
-          await request('POST', '/kb/pending/reject', { id });
-          if (!alive.current) return;
-          await load({ silent: true });
-        });
+      // 记录没有共享层，原来接受/拒绝共享草稿的逻辑整段删掉（见 D47）。
 
       const remove = (workspaceId, id) =>
         act(async () => {
-          await request('POST', '/kb/remove', { workspaceId, id, confirm: true });
+          await request('POST', '/record/note/remove', { workspaceId, id, confirm: true });
           if (!alive.current) return;
           setConfirmId(null);
           setDoc(null);
@@ -1363,9 +1351,9 @@ window.__ModuleLoader__.load({
       };
       const workspaces = (data?.workspaces ?? []).map((g) => ({
         ...g,
-        docs: g.docs.filter(matchDoc),
+        docs: (g.notes ?? []).filter(matchDoc),
       }));
-      const totalShown = workspaces.reduce((n, g) => n + g.docs.length, 0);
+      const totalShown = workspaces.reduce((n, g) => n + g.notes.length, 0);
 
       const field = (props2) => h('input', { className: 'lc-input', type: 'text', ...props2 });
 
@@ -1424,17 +1412,20 @@ window.__ModuleLoader__.load({
               workspaces.length === 0 || totalShown === 0
                 ? h('p', { className: 'lc-status' }, t('kb.empty'))
                 : workspaces.map((group) => {
-                    const isShared = group.scope === 'shared';
-                    const pending = group.pending ?? [];
-                    if (group.docs.length === 0 && pending.length === 0) return null;
+                    // 记录只有工作区层，没有共享组、也没有待确认草稿。
+                    if (group.notes.length === 0) return null;
                     return h(
                       'div',
                       { className: 'lc-group', key: group.workspaceId },
                       h(
                         'div',
-                        { className: 'lc-groupHead', title: isShared ? t('kb.sharedTitle') : group.workspaceId },
-                        h('span', { className: 'lc-groupName' }, isShared ? t('kb.sharedTitle') : group.workspaceId),
-                        h('span', { className: 'lc-groupMeta' }, `${group.docs.length}`),
+                        { className: 'lc-groupHead', title: group.workspaceId },
+                        h('span', { className: 'lc-groupName' }, group.workspaceId),
+                        h(
+                          'span',
+                          { className: 'lc-groupMeta' },
+                          group.logDays ? `${group.notes.length} 篇 · ${group.logDays} 天日志` : `${group.notes.length} 篇`,
+                        ),
                         h(
                           'button',
                           {
@@ -1448,56 +1439,7 @@ window.__ModuleLoader__.load({
                       h(
                         'div',
                         { className: 'lc-groupBody' },
-                        // 共享层的待确认草稿：模型提交的，接受后才进正式文档。
-                        pending.length > 0
-                          ? h(
-                              'div',
-                              null,
-                              h('div', { className: 'lc-groupTitle' }, t('kb.pending')),
-                              pending.map((draft) =>
-                                h(
-                                  'div',
-                                  { className: 'lc-entry', key: draft.id },
-                                  h(
-                                    'div',
-                                    { className: 'lc-rowMain' },
-                                    h('div', { className: 'lc-kbTitle' }, draft.title),
-                                    h(
-                                      'div',
-                                      { className: 'lc-entryMeta' },
-                                      `${(draft.body ?? '').length} ${t('kb.chars')}`,
-                                    ),
-                                  ),
-                                  h(
-                                    'div',
-                                    { className: 'lc-rowActions' },
-                                    h(
-                                      'button',
-                                      {
-                                        type: 'button',
-                                        className: 'lc-btn',
-                                        disabled: busy,
-                                        onClick: () =>
-                                          void acceptDraft(draft.id),
-                                      },
-                                      t('kb.accept'),
-                                    ),
-                                    h(
-                                      'button',
-                                      {
-                                        type: 'button',
-                                        className: 'lc-btn lc-danger',
-                                        disabled: busy,
-                                        onClick: () => void rejectDraft(draft.id),
-                                      },
-                                      t('kb.reject'),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            )
-                          : null,
-                        group.docs.map((d) =>
+                        group.notes.map((d) =>
                           h(
                             'button',
                             {
@@ -1519,16 +1461,16 @@ window.__ModuleLoader__.load({
         ? h(
             'div',
             { className: 'lc-kbDoc' },
-            h('div', { className: 'lc-kbDocHead' }, h('span', { className: 'lc-title' }, doc.doc.title)),
-            doc.doc.tags?.length ? h('div', { className: 'lc-tags' }, doc.doc.tags.map((tag) => h('span', { className: 'lc-badge', key: tag }, tag))) : null,
-            doc.doc.links?.length
+            h('div', { className: 'lc-kbDocHead' }, h('span', { className: 'lc-title' }, doc.note.title)),
+            doc.note.tags?.length ? h('div', { className: 'lc-tags' }, doc.note.tags.map((tag) => h('span', { className: 'lc-badge', key: tag }, tag))) : null,
+            doc.note.links?.length
               ? h(
                   'div',
                   { className: 'lc-kbLinks' },
                   h('span', { className: 'lc-formHint' }, `${t('kb.links')}：`),
-                  doc.doc.links.map((title) => {
+                  doc.note.links.map((title) => {
                     const target = (data?.workspaces ?? [])
-                      .flatMap((g) => g.docs.map((d) => ({ g, d })))
+                      .flatMap((g) => g.notes.map((d) => ({ g, d })))
                       .find(({ d }) => d.title === title);
                     return h(
                       'button',
@@ -1548,22 +1490,22 @@ window.__ModuleLoader__.load({
               'div',
               { className: 'lc-actions' },
               h('button', { type: 'button', className: 'lc-btn', disabled: busy, onClick: startEdit }, t('kb.edit')),
-              confirmId === doc.doc.id
+              confirmId === doc.note.id
                 ? h(
                     'button',
-                    { type: 'button', className: 'lc-btn lc-danger', disabled: busy, onClick: () => void remove(sel.workspaceId, doc.doc.id)() },
+                    { type: 'button', className: 'lc-btn lc-danger', disabled: busy, onClick: () => void remove(sel.workspaceId, doc.note.id)() },
                     t('kb.confirmDelete'),
                   )
                 : h(
                     'button',
-                    { type: 'button', className: 'lc-btn', onClick: () => setConfirmId(doc.doc.id) },
+                    { type: 'button', className: 'lc-btn', onClick: () => setConfirmId(doc.note.id) },
                     t('kb.delete'),
                   ),
               form
                 ? null
                 : h('button', { type: 'button', className: 'lc-btn', onClick: () => startCreate() }, t('kb.new')),
             ),
-            h('div', { className: 'lc-entryBody' }, doc.doc.body || '—'),
+            h('div', { className: 'lc-entryBody' }, doc.note.body || '—'),
             h(
               'div',
               null,
@@ -1579,7 +1521,7 @@ window.__ModuleLoader__.load({
                         onClick: () =>
                           void request(
                             'GET',
-                            `/kb/version?workspace=${encodeURIComponent(sel.workspaceId)}&id=${encodeURIComponent(doc.doc.id)}&version=${encodeURIComponent(name)}`,
+                            `/record/version?workspace=${encodeURIComponent(sel.workspaceId)}&id=${encodeURIComponent(doc.note.id)}&version=${encodeURIComponent(name)}`,
                           ).then((r) => {
                             if (alive.current && r?.result) setNotice({ ok: true, text: r.result.body });
                           }),
@@ -1656,7 +1598,7 @@ window.__ModuleLoader__.load({
                   ),
                   tab === 'journal'
                     ? h(JournalTab, {
-                        workspace: sel?.workspaceId ?? data?.current ?? data?.workspaces?.[0]?.workspaceId ?? '',
+                        workspace: sel?.workspaceId ?? data?.workspaceId ?? data?.workspaces?.[0]?.workspaceId ?? '',
                       })
                     : h(
                         'div',

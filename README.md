@@ -35,13 +35,14 @@ Plugins → Add plugin → 选本目录
 | 会话面板 | 侧栏底部 → **会话** | 会话清单 + 标题 + 删除（移到回收站，可反悔） |
 | 个性化 | 侧栏底部 → **个性化** | 称呼 / 名字 / 风格 / 长期指令 / 人设，**只有你能写** |
 | 记忆面板 | 侧栏底部 → **记忆** | 共享 + 每个工作区一组，模型提议、你点头才落库 |
-| 知识库面板 | 侧栏底部 → **知识库** | 共享 + 工作区分组，浏览 / 搜索 / 编辑 / 历史版本 / `[[互链]]` 跳转；共享的模型草稿在这里接受或拒绝 |
+| 记录面板 | 侧栏底部 → **记录** | 笔记（可编辑、有版本、`[[互链]]`）+ 日志（只追加）两页 |
 | `lifecycle_cache_status` | 模型调用 | 只读体检：探测结论、闸门判定、记忆用量 |
 | `lifecycle_cache_clean` | 模型调用 | 经闸门释放引擎，`confirm: true` 才动手 |
 | `lifecycle_memory_propose` | 模型调用 | 共享层的写入：只进「待确认」队列，你接受才落库 |
 | `lifecycle_memory_remember` | 模型调用 | **工作区层可直接写，无字数限制**；共享层自动转成待确认提议（同样无字数限制） |
 | `lifecycle_memory_search` | 模型调用 | 按关键词检索已落库的记忆（无向量） |
-| `knowledge_search` / `knowledge_read` / `knowledge_write` | 模型调用 | 知识库：长文档、`[[互链]]`、版本历史（正文不进注入）；**共享层只提议，工作区直写** |
+| `record_log_append` / `record_log_read` / `record_log_search` | 模型调用 | 工作区日志：只追加，**完成实质工作后才写** |
+| `record_note_write` / `record_note_read` / `record_note_search` | 模型调用 | 工作区笔记：蒸馏沉淀、`[[互链]]`、版本历史（正文不进注入） |
 | 会话删除监听 | 自动 | 会话目录消失 → 释放租约 → 过闸门 |
 | 上下文压缩钩子 | 自动 | `compaction/end` 且压缩成功 → 过闸门清一次（失败不清） |
 | 清理结果提示 | 自动（全局浮层） | 释放成功弹一条；没探测到本地部署时也弹一条「这次没有清理」 |
@@ -296,7 +297,7 @@ Plugins → Add plugin → 选本目录
 ## 测试
 
 ```bash
-node --test               # 296 项，294 pass / 2 skip
+node --test               # 275 项，273 pass / 2 skip
 ```
 
 skip 的两项是 macOS-only 的真实下降断言（V2/V2b）。

@@ -26,12 +26,12 @@ import {
   createProposeMemoryTool,
   createRememberMemoryTool,
   createSearchMemoryTool,
-  createKnowledgeSearchTool,
-  createKnowledgeReadTool,
-  createKnowledgeWriteTool,
-  createJournalAppendTool,
-  createJournalReadTool,
-  createJournalSearchTool,
+  createRecordLogAppendTool,
+  createRecordLogReadTool,
+  createRecordLogSearchTool,
+  createRecordNoteWriteTool,
+  createRecordNoteReadTool,
+  createRecordNoteSearchTool,
 } from './lib/host/tools.js';
 import { SessionWatcher } from './lib/host/session-watcher.js';
 import { registerWebApi } from './lib/host/web-api.js';
@@ -81,13 +81,13 @@ export function apply(ctx, config = {}) {
     // 检索：无向量，关键词匹配（bigram + 精确子串）。
     disposers.push(ctx.tools.register(createSearchMemoryTool(runtime)));
     // 知识库：长文档 + 互链 + 版本历史（正文不进注入，只注入标题索引）。
-    disposers.push(ctx.tools.register(createKnowledgeSearchTool(runtime)));
-    disposers.push(ctx.tools.register(createKnowledgeReadTool(runtime)));
-    disposers.push(ctx.tools.register(createKnowledgeWriteTool(runtime)));
-    // 每日日志：只追加、不注入（见 D44）。
-    disposers.push(ctx.tools.register(createJournalAppendTool(runtime)));
-    disposers.push(ctx.tools.register(createJournalReadTool(runtime)));
-    disposers.push(ctx.tools.register(createJournalSearchTool(runtime)));
+    // 记录：日志（只追加，模型主动写）+ 笔记（蒸馏沉淀）。只有工作区层。
+    disposers.push(ctx.tools.register(createRecordLogAppendTool(runtime)));
+    disposers.push(ctx.tools.register(createRecordLogReadTool(runtime)));
+    disposers.push(ctx.tools.register(createRecordLogSearchTool(runtime)));
+    disposers.push(ctx.tools.register(createRecordNoteWriteTool(runtime)));
+    disposers.push(ctx.tools.register(createRecordNoteReadTool(runtime)));
+    disposers.push(ctx.tools.register(createRecordNoteSearchTool(runtime)));
     return () => {
       for (const d of disposers.reverse()) {
         try {
@@ -217,24 +217,14 @@ export function apply(ctx, config = {}) {
     // 注入发生在 systemPrompt 组装期，那里拿不到当前请求的消息，
     // 所以在这里先记下“该工作区最近一条用户消息”，供注入时做相关度排序。
     //
-    // 顺带记每日日志（只追加）：用户问了什么、助手答了什么，按天留痕。
-    // 助手回答只截前 200 字——日志是「今天干了什么」的索引，不是对话备份。
+    // 注意：**不再自动写记录日志**（D47）。日志只由模型在完成实质工作后主动写——
+    // 每轮自动记会灌满无价值的流水。
     if (typeof agent.ctx.on === 'function') {
       try {
         agent.ctx.on('session/event', (session, event) => {
-          if (!event) return;
-          if (event.type === 'user/message') {
-            const text = textOfMessage(event.data);
-            if (!text) return;
-            runtime.rememberHint(workspaceId, text);
-            runtime.noteJournal(workspaceId, text.slice(0, 200), 'user');
-            return;
-          }
-          if (event.type === 'turn/end') {
-            // 一轮结束记一条，避免把每条 assistant/message 都写进去。
-            const reason = event.data?.reason?.kind ?? 'done';
-            runtime.noteJournal(workspaceId, `一轮结束（${reason}）`, 'turn');
-          }
+          if (!event || event.type !== 'user/message') return;
+          const text = textOfMessage(event.data);
+          if (text) runtime.rememberHint(workspaceId, text);
         });
       } catch (err) {
         runtime.diagnostics.push(`agent hint listener: ${err?.message ?? err}`);
