@@ -144,50 +144,17 @@ window.__ModuleLoader__.load({
       'memory.searchPlaceholder': '搜索记忆（标题或内容）…',
       'memory.searchHit': '匹配 {n} 条',
       'memory.searchMiss': '没有匹配「{q}」的记忆',
-      'kb.open': '记录',
-      'kb.title': '工作区记录',
-      'kb.hint': '笔记放这里：正文不参与注入，只把标题索引给模型，需要时靠检索取全文。日志是原料，攒够了蒸馏成笔记。',
-      'kb.empty': '这个工作区还没有笔记。',
-      'kb.new': '新建笔记',
-      'kb.searchPlaceholder': '搜索标题 / 标签 / 正文…',
-      'kb.save': '保存',
-      'kb.cancel': '取消',
-      'kb.edit': '编辑',
-      'kb.delete': '删除',
-      'kb.confirmDelete': '确认删除',
-      'kb.titleField': '标题',
-      'kb.tagsField': '标签（逗号分隔，可选）',
-      'kb.bodyField': '正文（Markdown，可用 [[标题]] 互链）',
-      'kb.versions': '历史版本',
-      'kb.noVersions': '还没有历史版本（第一次保存后才会产生）',
-      'kb.links': '链接',
-      'kb.updated': '更新于 {time}',
-      'kb.saved': '已保存',
-      'kb.removed': '已删除',
-      'kb.error': '操作失败：{message}',
-      'kb.bodyTooLarge': '正文太大（上限 64KB）',
-      'kb.titleRequired': '标题不能为空',
-      'kb.snippet': '摘要',
-      'journal.open': '日志',
-      'journal.title': '每日日志',
-      'journal.hint': '只追加的流水账：记「什么时候做了什么」。不参与注入，只供回看。',
-      'journal.empty': '这个工作区还没有日志。',
-      'journal.days': '有记录的日期',
-      'journal.addPlaceholder': '记一条：今天做了什么…',
-      'journal.add': '追加',
-      'journal.appended': '已追加',
-      'journal.deduped': '今天已有同样的记录',
-      'journal.searchPlaceholder': '在日志里搜…',
-      'journal.searchHit': '命中 {n} 条',
-      'journal.searchMiss': '没有匹配「{q}」的记录',
-      'journal.none': '这一天没有记录',
-      'kb.tabDocs': '文档',
-      'kb.tabJournal': '日志',
-      'kb.sharedTitle': '共享（跨工作区）',
-      'kb.pending': '待确认（模型提交，接受后才进共享知识库）',
-      'kb.accept': '接受',
-      'kb.reject': '拒绝',
-      'kb.chars': '字符',
+      'note.open': '笔记',
+      'note.title': '工作区笔记',
+      'note.hint': '这个工作区的笔记，不会自动塞给我，需要时我才读。适合记项目约定、决策、踩过的坑。',
+      'note.placeholder': '写点什么…（追加会带时间戳存成一节）',
+      'note.saveAppend': '追加一节',
+      'note.saveReplace': '覆盖全文',
+      'note.modeAppend': '追加',
+      'note.modeReplace': '覆盖',
+      'note.appended': '已追加',
+      'note.saved': '已覆盖',
+      'note.error': '操作失败：{message}',
       'memory.workspace': '工作区：{key}',
       'memory.sharedTitle': '共享记忆（所有工作区共享）',
       'memory.proposed': '模型建议写入（等你确认）',
@@ -313,50 +280,17 @@ window.__ModuleLoader__.load({
       'memory.searchPlaceholder': 'Search memory (text)…',
       'memory.searchHit': '{n} match(es)',
       'memory.searchMiss': 'No memory matches “{q}”',
-      'kb.open': 'Records',
-      'kb.title': 'Workspace records',
-      'kb.hint': 'Notes live here: bodies are never injected, only the title index is. Logs are raw material — distill them into notes over time.',
-      'kb.empty': 'No notes in this workspace yet.',
-      'kb.new': 'New note',
-      'kb.searchPlaceholder': 'Search title / tags / body…',
-      'kb.save': 'Save',
-      'kb.cancel': 'Cancel',
-      'kb.edit': 'Edit',
-      'kb.delete': 'Delete',
-      'kb.confirmDelete': 'Confirm delete',
-      'kb.titleField': 'Title',
-      'kb.tagsField': 'Tags (comma separated, optional)',
-      'kb.bodyField': 'Body (Markdown; use [[Title]] to link)',
-      'kb.versions': 'History',
-      'kb.noVersions': 'No history yet (created on the first update)',
-      'kb.links': 'Links',
-      'kb.updated': 'Updated {time}',
-      'kb.saved': 'Saved',
-      'kb.removed': 'Deleted',
-      'kb.error': 'Failed: {message}',
-      'kb.bodyTooLarge': 'Body too large (64KB max)',
-      'kb.titleRequired': 'Title is required',
-      'kb.snippet': 'Snippet',
-      'journal.open': 'Journal',
-      'journal.title': 'Daily journal',
-      'journal.hint': 'Append-only log of what happened when. Never injected; only for looking back.',
-      'journal.empty': 'No journal entries in this workspace yet.',
-      'journal.days': 'Days with entries',
-      'journal.addPlaceholder': 'Record a line: what did you do today…',
-      'journal.add': 'Append',
-      'journal.appended': 'Appended',
-      'journal.deduped': 'Same entry already recorded today',
-      'journal.searchPlaceholder': 'Search the journal…',
-      'journal.searchHit': '{n} match(es)',
-      'journal.searchMiss': 'No entry matches “{q}”',
-      'journal.none': 'Nothing recorded on this day',
-      'kb.tabDocs': 'Docs',
-      'kb.tabJournal': 'Journal',
-      'kb.sharedTitle': 'Shared (all workspaces)',
-      'kb.pending': 'Pending (submitted by the model; accept to publish)',
-      'kb.accept': 'Accept',
-      'kb.reject': 'Reject',
-      'kb.chars': 'chars',
+      'note.open': 'Notes',
+      'note.title': 'Workspace notes',
+      'note.hint': 'Notes for this workspace. Not injected — I read them on demand. Good for project conventions, decisions, and gotchas.',
+      'note.placeholder': 'Write something… (append saves a timestamped section)',
+      'note.saveAppend': 'Append section',
+      'note.saveReplace': 'Replace all',
+      'note.modeAppend': 'Append',
+      'note.modeReplace': 'Replace',
+      'note.appended': 'Appended',
+      'note.saved': 'Saved',
+      'note.error': 'Failed: {message}',
       'memory.workspace': 'Workspace: {key}',
       'memory.sharedTitle': 'Shared memory (every workspace)',
       'memory.proposed': 'Proposed by the model (waiting for you)',
@@ -439,10 +373,7 @@ window.__ModuleLoader__.load({
       '.lc-formActions{display:flex;align-items:center;gap:8px;padding-top:2px}',
       '.lc-formHint{margin:0;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary,#888)}',
       // 记忆面板
-      '.lc-tabs{display:flex;gap:6px;margin:2px 0 10px}',
-      '.lc-tab{box-sizing:border-box;height:28px;padding:0 12px;border:1px solid var(--dsw-alias-border-l2,#ccc);',
       'border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#555);font-size:12px;cursor:pointer}',
-      '.lc-tabActive{border-color:var(--dsw-alias-border-selected,#247bbf);color:var(--dsw-alias-label-primary,#111)}',
       '.lc-entry{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid var(--dsw-alias-border-l2,#eee)}',
       '.lc-entry:last-child{border-bottom:none}',
       '.lc-entryText{flex:1 1 auto;min-width:0;font-size:13px;line-height:19px;white-space:pre-wrap;word-break:break-word;',
@@ -450,9 +381,6 @@ window.__ModuleLoader__.load({
       '.lc-entryMeta{font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary,#888)}',
       '.lc-tag{display:inline-block;margin-left:6px;padding:0 5px;border-radius:4px;font-size:10px;line-height:15px;',
       'border:1px solid var(--dsw-alias-border-l2,#ccc);color:var(--dsw-alias-label-tertiary,#777)}',
-      '.lc-add{display:flex;align-items:flex-end;gap:8px;padding:6px 0 8px}',
-      '.lc-add .lc-textarea{flex:1 1 auto;min-height:44px}',
-      '.lc-add .lc-btn{flex:0 0 auto;white-space:nowrap}',
       // 按工作区分组的折叠列表
       '.lc-group{border:1px solid var(--dsw-alias-border-l2,#ddd);border-radius:8px;margin:6px 0;overflow:hidden}',
       '.lc-groupHead{box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;',
@@ -483,23 +411,12 @@ window.__ModuleLoader__.load({
       '.lc-search{display:flex;align-items:center;gap:8px;padding:6px 0 2px}',
       '.lc-search .lc-input{flex:1 1 auto}',
       // 知识库：文档条目与详情
-      '.lc-kbItem{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;',
       'padding:6px 8px;border:none;border-radius:6px;background:transparent;cursor:pointer;text-align:left}',
-      '.lc-kbItem:hover{background:var(--dsw-alias-fill-l1,rgba(0,0,0,.04))}',
-      '.lc-kbTitle{font-size:13px;color:var(--dsw-alias-label-primary,#111)}',
-      '.lc-kbDoc{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));',
       'padding-top:10px;margin-top:8px}',
-      '.lc-kbDocHead{display:flex;align-items:center;justify-content:space-between;gap:8px}',
-      '.lc-kbLinks{display:flex;flex-wrap:wrap;align-items:center;gap:8px}',
       // 每日日志：等宽流水账，日期标题加重
-      '.lc-journal{margin-top:8px;max-height:280px;overflow:auto;font-size:12px;line-height:20px}',
-      '.lc-journalHead{font-weight:600;margin:8px 0 4px;color:var(--dsw-alias-label-primary,#111)}',
-      '.lc-journalLine{white-space:pre-wrap;color:var(--dsw-alias-label-primary,#111)}',
       // 知识库两页 tab
-      '.lc-tabs{display:flex;gap:6px;border-bottom:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));margin-bottom:10px}',
-      '.lc-tab{padding:5px 10px;border:none;border-bottom:2px solid transparent;background:transparent;cursor:pointer;',
       'font-size:13px;color:var(--dsw-alias-label-secondary,#555)}',
-      '.lc-tabActive{color:var(--dsw-alias-label-primary,#111);border-bottom-color:var(--dsw-alias-accent,rgba(0,0,0,.55));font-weight:600}',
+      '.lc-textarea.lc-note{width:100%;min-height:300px;font-family:ui-monospace,monospace;font-size:12px;line-height:1.6;resize:vertical}',
     ].join('');
 
     /** 只替换 `{name}`；locale 服务自身通常也会插值，这里兜底。 */
@@ -1052,188 +969,21 @@ window.__ModuleLoader__.load({
       instructions: '',
       persona: '',
     };
-
     /**
-     * 知识库的「日志」页：流水账（只追加）。
+     * 工作区笔记面板：读当前工作区笔记 + 追加/覆盖保存。
      *
-     * 单独抽成组件而不是塞进 KbPanel：日志自己有日期/搜索/草稿三套状态，
-     * 混进文档那套 state 里会互相干扰（切 tab 时文档的 form/sel 还得清）。
+     * 刻意做得简单：每工作区一个 Markdown，正文不进注入，按需读。
      */
-    function JournalTab(props) {
-      const textRef = React.useRef(null);
-      textRef.current = makeText(props);
-      const t = textRef.current;
-      const workspace = props.workspace ?? '';
-      const [data, setData] = React.useState(null);
-      const [notice, setNotice] = React.useState(null);
-      const [busy, setBusy] = React.useState(false);
-      const [date, setDate] = React.useState(null);
-      const [q, setQ] = React.useState('');
-      const [draft, setDraft] = React.useState('');
-      const alive = React.useRef(true);
-
-      React.useEffect(() => {
-        alive.current = true;
-        return () => {
-          alive.current = false;
-        };
-      }, []);
-
-      const load = React.useCallback(
-        async (targetDate) => {
-          if (!workspace) return;
-          try {
-            const query = targetDate ? `?date=${encodeURIComponent(targetDate)}` : '';
-            const result = await request('GET', `/record${query}`);
-            if (!alive.current) return;
-            setData(result);
-            setDate(result?.date ?? null);
-          } catch (error) {
-            if (alive.current) setNotice({ ok: false, text: t('kb.error', { message: messageOf(error) }) });
-          }
-        },
-        [workspace],
-      );
-
-      React.useEffect(() => {
-        void load(null);
-      }, [load]);
-
-      const append = async () => {
-        const text = draft.trim();
-        if (!text) return;
-        setBusy(true);
-        try {
-          const result = await request('POST', '/record/log', { text, source: 'manual' });
-          if (!alive.current) return;
-          setDraft('');
-          setNotice({ ok: true, text: result?.result?.deduped ? t('journal.deduped') : t('journal.appended') });
-          await load(data?.date ?? null);
-        } catch (error) {
-          if (alive.current) setNotice({ ok: false, text: t('kb.error', { message: messageOf(error) }) });
-        } finally {
-          if (alive.current) setBusy(false);
-        }
-      };
-
-      if (!workspace) return h('p', { className: 'lc-status' }, t('journal.empty'));
-      const lines = (data?.text ?? '').split('\n').filter((line) => line.trim() !== '');
-      const needle = q.trim().toLowerCase();
-      const shown = needle ? lines.filter((line) => line.startsWith('- ') && line.toLowerCase().includes(needle)) : lines;
-      const dayList = data?.days ?? [];
-
-      return h(
-        'div',
-        null,
-        h('p', { className: 'lc-hint' }, t('journal.hint')),
-        notice ? h('p', { className: notice.ok ? 'lc-formHint' : 'lc-formHint lc-badgeWarn' }, notice.text) : null,
-        h(
-          'div',
-          { className: 'lc-add' },
-          h('textarea', {
-            className: 'lc-textarea',
-            value: draft,
-            placeholder: t('journal.addPlaceholder'),
-            onChange: (e) => setDraft(e && e.target ? e.target.value : ''),
-            'data-lc-field': 'journal-draft',
-            style: { minHeight: '44px' },
-          }),
-          h(
-            'button',
-            { type: 'button', className: 'lc-btn', disabled: busy || draft.trim() === '', onClick: () => void append() },
-            t('journal.add'),
-          ),
-        ),
-        dayList.length === 0
-          ? h('p', { className: 'lc-status' }, t('journal.empty'))
-          : h(
-              'div',
-              null,
-              h('div', { className: 'lc-groupTitle' }, `${t('journal.days')}（${dayList.length}）`),
-              h(
-                'div',
-                { className: 'lc-tags' },
-                dayList.map((day) =>
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      key: day.date,
-                      className: day.date === date ? 'lc-btn' : 'lc-linkBtn',
-                      disabled: busy,
-                      onClick: () => {
-                        setDate(day.date);
-                        void load(day.date);
-                      },
-                    },
-                    day.date,
-                  ),
-                ),
-              ),
-              h(
-                'div',
-                { className: 'lc-search' },
-                h('input', {
-                  className: 'lc-input',
-                  type: 'search',
-                  value: q,
-                  placeholder: t('journal.searchPlaceholder'),
-                  onChange: (e) => setQ(e && e.target ? e.target.value : ''),
-                  'data-lc-field': 'journal-search',
-                }),
-                needle
-                  ? h(
-                      'span',
-                      { className: 'lc-formHint' },
-                      shown.length > 0 ? t('journal.searchHit', { n: shown.length }) : t('journal.searchMiss', { q }),
-                    )
-                  : null,
-              ),
-              h(
-                'div',
-                { className: 'lc-journal' },
-                shown.length === 0
-                  ? h('p', { className: 'lc-status' }, needle ? t('journal.searchMiss', { q }) : t('journal.none'))
-                  : shown.map((line, index) =>
-                      h(
-                        'div',
-                        {
-                          key: `${index}-${line.slice(0, 16)}`,
-                          className: line.startsWith('#') ? 'lc-journalHead' : 'lc-journalLine',
-                        },
-                        line.startsWith('# ') ? line.slice(2) : line.startsWith('- ') ? line.slice(2) : line,
-                      ),
-                    ),
-              ),
-            ),
-      );
-    }
-
-    /**
-     * 工作区知识库面板：整理稿（文档）+ 流水账（日志）两页。
-     *
-     * 两者同属「工作区知识库」这一层：日志是原料（只追加），文档是从原料里
-     * 蒸馏出的成品（可编辑、有版本）。所以放在同一个入口的两个 tab 里。
-     */
-    function KbPanel(props) {
+    function NotePanel(props) {
       const textRef = React.useRef(null);
       textRef.current = makeText(props);
       const t = textRef.current;
       const [open, setOpen] = React.useState(false);
-      const [data, setData] = React.useState(null);
-      const [phase, setPhase] = React.useState('idle');
+      const [text, setText] = React.useState('');
       const [notice, setNotice] = React.useState(null);
       const [busy, setBusy] = React.useState(false);
-      const [q, setQ] = React.useState('');
-      const [sel, setSel] = React.useState(null);
-      const [doc, setDoc] = React.useState(null);
-      const [form, setForm] = React.useState(null);
-      const [confirmId, setConfirmId] = React.useState(null);
-      /**
-       * 知识库分两页：docs = 整理稿（文档，可编辑有版本），journal = 流水账（只追加）。
-       * 两者同属「工作区知识库」这一层：日志是原料，文档是从原料里蒸馏出的成品。
-       */
-      const [tab, setTab] = React.useState('docs');
+      const [mode, setMode] = React.useState('append');
+      const [workspace, setWorkspace] = React.useState('');
       const alive = React.useRef(true);
 
       React.useEffect(() => {
@@ -1243,296 +993,50 @@ window.__ModuleLoader__.load({
         };
       }, []);
 
-      const load = React.useCallback(async (options = {}) => {
-        if (options.silent !== true) setPhase('loading');
+      const load = React.useCallback(async (target) => {
+        const ws = target ?? workspace;
+        if (!ws) return;
         try {
-          const result = await request('GET', '/record');
+          const result = await request('GET', `/note?workspace=${encodeURIComponent(ws)}`);
           if (!alive.current) return;
-          setData(result);
-          setPhase('ready');
+          setText(result?.result?.text ?? '');
         } catch (error) {
-          if (alive.current) {
-            setPhase('error');
-            setNotice({ ok: false, text: textRef.current('kb.error', { message: messageOf(error) }) });
-          }
+          if (alive.current) setNotice({ ok: false, text: t('note.error', { message: messageOf(error) }) });
         }
-      }, []);
+      }, [workspace]);
 
+      // 打开时先问 /memory 当前有哪些工作区，取第一个（与记忆面板 fallback 一致）。
       React.useEffect(() => {
-        if (!open) return undefined;
-        void load();
-        return undefined;
-      }, [open, load]);
+        if (!open) return;
+        void (async () => {
+          try {
+            const data = await request('GET', '/memory');
+            if (!alive.current) return;
+            const groups = data?.result?.workspaces ?? [];
+            const ws = props.workspaceId ?? groups[0]?.id ?? '';
+            setWorkspace(ws);
+            await load(ws);
+          } catch (error) {
+            if (alive.current) setNotice({ ok: false, text: t('note.error', { message: messageOf(error) }) });
+          }
+        })();
+      }, [open, props.workspaceId, load]);
 
-      const openDoc = async (workspaceId, id) => {
+      const save = async () => {
+        if (!text.trim()) return;
         setBusy(true);
         setNotice(null);
         try {
-          const result = await request('GET', `/record/note?workspace=${encodeURIComponent(workspaceId)}&id=${encodeURIComponent(id)}`);
+          await request('POST', '/note', { text, mode, workspaceId: workspace });
           if (!alive.current) return;
-          setSel({ workspaceId, id });
-          setDoc(result);
-          setForm(null);
+          setNotice({ ok: true, text: mode === 'replace' ? t('note.saved') : t('note.appended') });
+          await load(workspace);
         } catch (error) {
-          if (alive.current) setNotice({ ok: false, text: t('kb.error', { message: messageOf(error) }) });
+          if (alive.current) setNotice({ ok: false, text: t('note.error', { message: messageOf(error) }) });
         } finally {
           if (alive.current) setBusy(false);
         }
       };
-
-      const startCreate = (targetWorkspace = null) => {
-        const workspaceId =
-          targetWorkspace ?? sel?.workspaceId ?? data?.workspaceId ?? data?.workspaces?.[0]?.workspaceId ?? '';
-        setSel({ workspaceId, id: null });
-        setDoc(null);
-        setForm({ id: null, workspaceId, title: '', tags: '', body: '' });
-        setNotice(null);
-      };
-
-      const startEdit = () => {
-        if (!doc) return;
-        setForm({
-          id: doc.note.id,
-          workspaceId: sel.workspaceId,
-          title: doc.note.title,
-          tags: (doc.note.tags ?? []).join(', '),
-          body: doc.note.body,
-        });
-        setNotice(null);
-      };
-
-      const save = () =>
-        act(async () => {
-          if (!form) return;
-          if (!String(form.title).trim()) throw new Error(t('kb.titleRequired'));
-          const payload = {
-            workspaceId: form.workspaceId,
-            title: String(form.title).trim(),
-            tags: String(form.tags).trim(),
-            body: String(form.body),
-          };
-          if (form.id) payload.id = form.id;
-          const result = await request('POST', '/record/note', payload);
-          if (!alive.current) return;
-          const savedId = result?.result?.note?.id ?? form.id;
-          setForm(null);
-          await load({ silent: true });
-          if (savedId) await openDoc(form.workspaceId, savedId);
-        });
-
-      // 记录没有共享层，原来接受/拒绝共享草稿的逻辑整段删掉（见 D47）。
-
-      const remove = (workspaceId, id) =>
-        act(async () => {
-          await request('POST', '/record/note/remove', { workspaceId, id, confirm: true });
-          if (!alive.current) return;
-          setConfirmId(null);
-          setDoc(null);
-          setSel(null);
-          await load({ silent: true });
-        });
-
-      const act = (fn) => async () => {
-        setBusy(true);
-        setNotice(null);
-        try {
-          await fn();
-        } catch (error) {
-          if (alive.current) setNotice({ ok: false, text: t('kb.error', { message: messageOf(error) }) });
-        } finally {
-          if (alive.current) setBusy(false);
-        }
-      };
-
-      const needle = q.trim().toLowerCase();
-      const matchDoc = (d) => {
-        if (!needle) return true;
-        return [d.title, (d.tags ?? []).join(' ')].join(' ').toLowerCase().includes(needle);
-      };
-      const workspaces = (data?.workspaces ?? []).map((g) => ({
-        ...g,
-        docs: (g.notes ?? []).filter(matchDoc),
-      }));
-      const totalShown = workspaces.reduce((n, g) => n + g.notes.length, 0);
-
-      const field = (props2) => h('input', { className: 'lc-input', type: 'text', ...props2 });
-
-      const formBlock = form
-        ? h(
-            'div',
-            { className: 'lc-cardFields' },
-            field({
-              value: form.title,
-              placeholder: t('kb.titleField'),
-              onChange: (e) => setForm({ ...form, title: e && e.target ? e.target.value : '' }),
-              'data-lc-field': 'kb-title',
-            }),
-            field({
-              value: form.tags,
-              placeholder: t('kb.tagsField'),
-              onChange: (e) => setForm({ ...form, tags: e && e.target ? e.target.value : '' }),
-              'data-lc-field': 'kb-tags',
-            }),
-            h('textarea', {
-              className: 'lc-textarea',
-              value: form.body,
-              placeholder: t('kb.bodyField'),
-              onChange: (e) => setForm({ ...form, body: e && e.target ? e.target.value : '' }),
-              'data-lc-field': 'kb-body',
-              style: { minHeight: '160px' },
-            }),
-            h(
-              'div',
-              { className: 'lc-actions' },
-              h('button', { type: 'button', className: 'lc-btn', disabled: busy, onClick: () => void save()() }, t('kb.save')),
-              h('button', { type: 'button', className: 'lc-btn', onClick: () => setForm(null) }, t('kb.cancel')),
-            ),
-          )
-        : null;
-
-      const listBlock =
-        phase === 'loading' && !data
-          ? h('p', { className: 'lc-status' }, t('panel.loading'))
-          : h(
-              'div',
-              null,
-              h(
-                'div',
-                { className: 'lc-search' },
-                h('input', {
-                  className: 'lc-input',
-                  type: 'search',
-                  value: q,
-                  placeholder: t('kb.searchPlaceholder'),
-                  onChange: (e) => setQ(e && e.target ? e.target.value : ''),
-                  'data-lc-field': 'kb-search',
-                }),
-                needle ? h('span', { className: 'lc-formHint' }, t('memory.searchHit', { n: totalShown })) : null,
-              ),
-              workspaces.length === 0 || totalShown === 0
-                ? h('p', { className: 'lc-status' }, t('kb.empty'))
-                : workspaces.map((group) => {
-                    // 记录只有工作区层，没有共享组、也没有待确认草稿。
-                    if (group.notes.length === 0) return null;
-                    return h(
-                      'div',
-                      { className: 'lc-group', key: group.workspaceId },
-                      h(
-                        'div',
-                        { className: 'lc-groupHead', title: group.workspaceId },
-                        h('span', { className: 'lc-groupName' }, group.workspaceId),
-                        h(
-                          'span',
-                          { className: 'lc-groupMeta' },
-                          group.logDays ? `${group.notes.length} 篇 · ${group.logDays} 天日志` : `${group.notes.length} 篇`,
-                        ),
-                        h(
-                          'button',
-                          {
-                            type: 'button',
-                            className: 'lc-linkBtn',
-                            onClick: () => startCreate(group.workspaceId),
-                          },
-                          '＋',
-                        ),
-                      ),
-                      h(
-                        'div',
-                        { className: 'lc-groupBody' },
-                        group.notes.map((d) =>
-                          h(
-                            'button',
-                            {
-                              type: 'button',
-                              key: d.id,
-                              className: 'lc-kbItem',
-                              onClick: () => void openDoc(group.workspaceId, d.id),
-                            },
-                            h('span', { className: 'lc-kbTitle' }, d.title),
-                            h('span', { className: 'lc-entryMeta' }, `v${d.versions ?? 1} · ${formatTime(d.updatedAt)}`),
-                          ),
-                        ),
-                      ),
-                    );
-                  }),
-            );
-
-      const docBlock = doc
-        ? h(
-            'div',
-            { className: 'lc-kbDoc' },
-            h('div', { className: 'lc-kbDocHead' }, h('span', { className: 'lc-title' }, doc.note.title)),
-            doc.note.tags?.length ? h('div', { className: 'lc-tags' }, doc.note.tags.map((tag) => h('span', { className: 'lc-badge', key: tag }, tag))) : null,
-            doc.note.links?.length
-              ? h(
-                  'div',
-                  { className: 'lc-kbLinks' },
-                  h('span', { className: 'lc-formHint' }, `${t('kb.links')}：`),
-                  doc.note.links.map((title) => {
-                    const target = (data?.workspaces ?? [])
-                      .flatMap((g) => g.notes.map((d) => ({ g, d })))
-                      .find(({ d }) => d.title === title);
-                    return h(
-                      'button',
-                      {
-                        type: 'button',
-                        key: title,
-                        className: 'lc-linkBtn',
-                        disabled: !target || busy,
-                        onClick: target ? () => void openDoc(target.g.workspaceId, target.d.id) : undefined,
-                      },
-                      target ? `[[${title}]]` : `[[${title}]] ✗`,
-                    );
-                  }),
-                )
-              : null,
-            h(
-              'div',
-              { className: 'lc-actions' },
-              h('button', { type: 'button', className: 'lc-btn', disabled: busy, onClick: startEdit }, t('kb.edit')),
-              confirmId === doc.note.id
-                ? h(
-                    'button',
-                    { type: 'button', className: 'lc-btn lc-danger', disabled: busy, onClick: () => void remove(sel.workspaceId, doc.note.id)() },
-                    t('kb.confirmDelete'),
-                  )
-                : h(
-                    'button',
-                    { type: 'button', className: 'lc-btn', onClick: () => setConfirmId(doc.note.id) },
-                    t('kb.delete'),
-                  ),
-              form
-                ? null
-                : h('button', { type: 'button', className: 'lc-btn', onClick: () => startCreate() }, t('kb.new')),
-            ),
-            h('div', { className: 'lc-entryBody' }, doc.note.body || '—'),
-            h(
-              'div',
-              null,
-              h('div', { className: 'lc-groupTitle' }, t('kb.versions')),
-              doc.versions?.length
-                ? doc.versions.map((name) =>
-                    h(
-                      'button',
-                      {
-                        type: 'button',
-                        key: name,
-                        className: 'lc-linkBtn',
-                        onClick: () =>
-                          void request(
-                            'GET',
-                            `/record/version?workspace=${encodeURIComponent(sel.workspaceId)}&id=${encodeURIComponent(doc.note.id)}&version=${encodeURIComponent(name)}`,
-                          ).then((r) => {
-                            if (alive.current && r?.result) setNotice({ ok: true, text: r.result.body });
-                          }),
-                      },
-                      name,
-                    ),
-                  )
-                : h('p', { className: 'lc-status' }, t('kb.noVersions')),
-            ),
-          )
-        : null;
 
       return h(
         'div',
@@ -1543,10 +1047,10 @@ window.__ModuleLoader__.load({
             type: 'button',
             className: 'lc-nav',
             onClick: () => setOpen(true),
-            title: t('kb.title'),
-            'data-lc-nav': 'kb',
+            title: t('note.title'),
+            'data-lc-nav': 'note',
           },
-          h('span', null, t('kb.open')),
+          h('span', null, t('note.open')),
         ),
         !open
           ? null
@@ -1555,15 +1059,14 @@ window.__ModuleLoader__.load({
               { className: 'lc-scrim', role: 'presentation' },
               h(
                 'div',
-                { className: 'lc-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('kb.title') },
+                { className: 'lc-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('note.title') },
                 h(
                   'div',
                   { className: 'lc-dialogHead' },
-                  h('span', { className: 'lc-title' }, t('kb.title')),
+                  h('span', { className: 'lc-title' }, t('note.title')),
                   h(
                     'span',
                     { className: 'lc-actions' },
-                    h('button', { type: 'button', className: 'lc-btn', onClick: () => startCreate() }, t('kb.new')),
                     h('button', { type: 'button', className: 'lc-btn', disabled: busy, onClick: () => void load() }, t('panel.refresh')),
                     h('button', { type: 'button', className: 'lc-btn', onClick: () => setOpen(false) }, t('panel.close')),
                   ),
@@ -1571,44 +1074,42 @@ window.__ModuleLoader__.load({
                 h(
                   'div',
                   { className: 'lc-dialogBody' },
-                  // 两页：文档（蒸馏成品）/ 日志（流水原料）
+                  h('p', { className: 'lc-hint' }, t('note.hint')),
+                  notice ? h('p', { className: notice.ok ? 'lc-formHint' : 'lc-formHint lc-badgeWarn' }, notice.text) : null,
+                  h('textarea', {
+                    className: 'lc-textarea lc-note',
+                    value: text,
+                    placeholder: t('note.placeholder'),
+                    onChange: (e) => setText(e && e.target ? e.target.value : ''),
+                    'data-lc-field': 'note-text',
+                  }),
                   h(
                     'div',
-                    { className: 'lc-tabs' },
+                    { className: 'lc-actions' },
                     h(
                       'button',
-                      {
-                        type: 'button',
-                        className: tab === 'docs' ? 'lc-tab lc-tabActive' : 'lc-tab',
-                        onClick: () => setTab('docs'),
-                        'data-lc-tab': 'docs',
-                      },
-                      t('kb.tabDocs'),
+                      { type: 'button', className: 'lc-btn', disabled: busy || !text.trim(), onClick: () => void save() },
+                      mode === 'replace' ? t('note.saveReplace') : t('note.saveAppend'),
                     ),
                     h(
                       'button',
                       {
                         type: 'button',
-                        className: tab === 'journal' ? 'lc-tab lc-tabActive' : 'lc-tab',
-                        onClick: () => setTab('journal'),
-                        'data-lc-tab': 'journal',
+                        className: mode === 'append' ? 'lc-btn' : 'lc-linkBtn',
+                        onClick: () => setMode('append'),
                       },
-                      t('kb.tabJournal'),
+                      t('note.modeAppend'),
+                    ),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: mode === 'replace' ? 'lc-btn' : 'lc-linkBtn',
+                        onClick: () => setMode('replace'),
+                      },
+                      t('note.modeReplace'),
                     ),
                   ),
-                  tab === 'journal'
-                    ? h(JournalTab, {
-                        workspace: sel?.workspaceId ?? data?.workspaceId ?? data?.workspaces?.[0]?.workspaceId ?? '',
-                      })
-                    : h(
-                        'div',
-                        null,
-                        h('p', { className: 'lc-hint' }, t('kb.hint')),
-                        notice ? h('p', { className: notice.ok ? 'lc-formHint' : 'lc-formHint lc-badgeWarn' }, notice.text) : null,
-                        formBlock,
-                        form ? null : docBlock,
-                        form ? null : listBlock,
-                      ),
                 ),
               ),
             ),
@@ -2451,16 +1952,16 @@ window.__ModuleLoader__.load({
         ),
       );
 
-      // 知识库：长文档（正文不进注入，只给标题索引）。与记忆是两套东西。
+      // 工作区笔记：每工作区一个 Markdown，正文不进注入。
       ctx.slots.inject('sidebar.footer.action', () =>
         ctx.slots.register(
           {
             name: 'sidebar.footer.action',
-            id: 'lifecycle-cache-kb',
+            id: 'lifecycle-cache-note',
             order: 43,
             locale: NS,
           },
-          KbPanel,
+          NotePanel,
         ),
       );
     }

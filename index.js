@@ -26,12 +26,8 @@ import {
   createProposeMemoryTool,
   createRememberMemoryTool,
   createSearchMemoryTool,
-  createRecordLogAppendTool,
-  createRecordLogReadTool,
-  createRecordLogSearchTool,
-  createRecordNoteWriteTool,
-  createRecordNoteReadTool,
-  createRecordNoteSearchTool,
+  createNoteReadTool,
+  createNoteWriteTool,
 } from './lib/host/tools.js';
 import { SessionWatcher } from './lib/host/session-watcher.js';
 import { registerWebApi } from './lib/host/web-api.js';
@@ -80,14 +76,9 @@ export function apply(ctx, config = {}) {
     disposers.push(ctx.tools.register(createRememberMemoryTool(runtime)));
     // 检索：无向量，关键词匹配（bigram + 精确子串）。
     disposers.push(ctx.tools.register(createSearchMemoryTool(runtime)));
-    // 知识库：长文档 + 互链 + 版本历史（正文不进注入，只注入标题索引）。
-    // 记录：日志（只追加，模型主动写）+ 笔记（蒸馏沉淀）。只有工作区层。
-    disposers.push(ctx.tools.register(createRecordLogAppendTool(runtime)));
-    disposers.push(ctx.tools.register(createRecordLogReadTool(runtime)));
-    disposers.push(ctx.tools.register(createRecordLogSearchTool(runtime)));
-    disposers.push(ctx.tools.register(createRecordNoteWriteTool(runtime)));
-    disposers.push(ctx.tools.register(createRecordNoteReadTool(runtime)));
-    disposers.push(ctx.tools.register(createRecordNoteSearchTool(runtime)));
+    // 工作区笔记：每工作区一个 Markdown，正文不进注入，按需读。
+    disposers.push(ctx.tools.register(createNoteReadTool(runtime)));
+    disposers.push(ctx.tools.register(createNoteWriteTool(runtime)));
     return () => {
       for (const d of disposers.reverse()) {
         try {
