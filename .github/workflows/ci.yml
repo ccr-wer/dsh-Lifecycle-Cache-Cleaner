@@ -1,0 +1,71 @@
+name: CI
+
+# 跨平台验证：同一份代码在 Linux / Windows / macOS × 多个 Node 版本上跑全量测试。
+# 插件本身无运行时依赖（dependencies 与 devDependencies 都为空），所以不需要安装步骤。
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.os }} · node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+          - macos-latest
+        node:
+          - '20'
+          - '22'
+          - '24'
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: 环境信息
+        run: |
+          node --version
+          npm --version
+          echo "runner: $RUNNER_OS / $RUNNER_ARCH"
+        shell: bash
+
+      - name: 语法检查
+        run: |
+          node --check index.js
+          node --check client.js
+        shell: bash
+
+      - name: 全量测试
+        run: node --test
+        shell: bash
+
+      - name: 打包冒烟
+        run: |
+          npm pack --dry-run
+          # 交接文档只留本地：一旦进了包，这里直接失败
+          if npm pack --dry-run 2>&1 | grep -q 'HANDOFF'; then
+            echo "::error::docs/HANDOFF.md 不应出现在 npm 包里"
+            exit 1
+          fi
+        shell: bash
