@@ -140,7 +140,12 @@ test('Z9 从 JSONL 日志里读出标题（取 seq 最大的一个）', () => {
   assert.equal(resolveSession(sessionsDir, UUID_A).title, '新标题');
 });
 
-test('Z10 从 zstd 拼接日志里也能读标题（按帧解）', () => {
+// zstd 解帧需要 Node >= 22.15（zlib.zstdCompressSync）；没有就跳过，不让版本差异变成红灯。
+const HAS_ZSTD = typeof zlib.zstdCompressSync === 'function';
+
+test('Z10 从 zstd 拼接日志里也能读标题（按帧解）', {
+  skip: HAS_ZSTD ? false : `Node ${process.version} 没有 zlib.zstdCompressSync（需 >= 22.15）`,
+}, () => {
   const { sessionsDir } = makeRoot();
   const dir = path.join(sessionsDir, 'ws-b', `session-${UUID_B}`);
   writeTitleLog(dir, [{ type: 'session', seq: 1 }, { type: 'session/title', seq: 9, data: { title: '压缩标题' } }], { zstd: true });

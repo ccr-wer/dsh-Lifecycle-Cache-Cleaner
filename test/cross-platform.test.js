@@ -95,13 +95,20 @@ test('X4：采样器与平台不匹配直接抛，不静默降级', () => {
   );
 });
 
+// 路径归一跟宿主平台绑定：Windows runner 用盘符路径，posix runner 用绝对路径。
+// 语义（别名不归一就不许放行）与平台无关，所以按平台换字面量，而不是整条跳过。
+const WIN = process.platform === 'win32';
+const ALIAS_ROOT = WIN ? 'C:\\Tools\\Ollama' : '/tools/Ollama';
+const ALIAS_LINK = WIN ? 'C:\\link\\ollama.exe' : '/link/ollama.exe';
+const ALIAS_LINK_PREFIX = WIN ? /^C:\\link/i : /^\/link/;
+
 const LEASE_ALIAS = {
   ref: {
     provider: 'ollama',
     endpoint: 'http://127.0.0.1:11434',
     modelId: 'qwen3:32b',
     spawnedBy: 'user',
-    pidPath: 'C:\\link\\ollama.exe',
+    pidPath: ALIAS_LINK,
   },
 };
 const SNAPSHOT = { models: [{ modelId: 'qwen3:32b' }], slots: [] };
@@ -111,8 +118,8 @@ test('X5：路径归一能解软链/junction 别名；不归一时不放行', ()
     lease: LEASE_ALIAS,
     snapshot: SNAPSHOT,
     probeState: 'present',
-    allowedPidPaths: ['C:\\Tools\\Ollama'],
-    canonicalize: makeCanonicalizer({ platform: 'win32' }),
+    allowedPidPaths: [ALIAS_ROOT],
+    canonicalize: makeCanonicalizer({ platform: process.platform }),
   });
   assert.equal(noAlias.verdict, VERDICT.UNKNOWN, '别名不归一 -> 判不出来就不许清理');
 
@@ -120,24 +127,21 @@ test('X5：路径归一能解软链/junction 别名；不归一时不放行', ()
     lease: LEASE_ALIAS,
     snapshot: SNAPSHOT,
     probeState: 'present',
-    allowedPidPaths: ['C:\\Tools\\Ollama'],
+    allowedPidPaths: [ALIAS_ROOT],
     canonicalize: makeCanonicalizer({
-      platform: 'win32',
-      realpath: (p) => String(p).replace(/^C:\\link/i, 'C:\\Tools\\Ollama'),
+      platform: process.platform,
+      realpath: (p) => String(p).replace(ALIAS_LINK_PREFIX, ALIAS_ROOT),
     }),
   });
   assert.equal(withAlias.verdict, VERDICT.OWNED);
 });
 
-test('X6：win32 大小写归一，linux 保持敏感', () => {
-  assert.equal(
-    canonicalPath('C:\\Tools\\Ollama', { platform: 'win32' }),
-    'c:\\tools\\ollama',
-  );
-  assert.equal(
-    canonicalPath('C:\\Tools\\Ollama', { platform: 'linux' }),
-    'C:\\Tools\\Ollama',
-  );
+test('X6：win32 折叠大小写，linux 保持敏感', () => {
+  // 用宿主平台上的绝对路径：canonicalPath 内部走 path.resolve，
+  // 传别的平台的路径会被当相对路径拼上 cwd。
+  const abs = WIN ? 'C:\\Tools\\Ollama' : '/opt/Tools/Ollama';
+  assert.equal(canonicalPath(abs, { platform: 'win32' }), abs.toLowerCase());
+  assert.equal(canonicalPath(abs, { platform: 'linux' }), abs);
 });
 
 test('X7：rename 只对瞬时错误重试，真实错误一次就抛', () => {
