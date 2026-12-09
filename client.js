@@ -144,17 +144,6 @@ window.__ModuleLoader__.load({
       'memory.searchPlaceholder': '搜索记忆（标题或内容）…',
       'memory.searchHit': '匹配 {n} 条',
       'memory.searchMiss': '没有匹配「{q}」的记忆',
-      'note.open': '笔记',
-      'note.title': '工作区笔记',
-      'note.hint': '这个工作区的笔记，不会自动塞给我，需要时我才读。适合记项目约定、决策、踩过的坑。',
-      'note.placeholder': '写点什么…（追加会带时间戳存成一节）',
-      'note.saveAppend': '追加一节',
-      'note.saveReplace': '覆盖全文',
-      'note.modeAppend': '追加',
-      'note.modeReplace': '覆盖',
-      'note.appended': '已追加',
-      'note.saved': '已覆盖',
-      'note.error': '操作失败：{message}',
       'memory.workspace': '工作区：{key}',
       'memory.sharedTitle': '共享记忆（所有工作区共享）',
       'memory.proposed': '模型建议写入（等你确认）',
@@ -280,17 +269,6 @@ window.__ModuleLoader__.load({
       'memory.searchPlaceholder': 'Search memory (text)…',
       'memory.searchHit': '{n} match(es)',
       'memory.searchMiss': 'No memory matches “{q}”',
-      'note.open': 'Notes',
-      'note.title': 'Workspace notes',
-      'note.hint': 'Notes for this workspace. Not injected — I read them on demand. Good for project conventions, decisions, and gotchas.',
-      'note.placeholder': 'Write something… (append saves a timestamped section)',
-      'note.saveAppend': 'Append section',
-      'note.saveReplace': 'Replace all',
-      'note.modeAppend': 'Append',
-      'note.modeReplace': 'Replace',
-      'note.appended': 'Appended',
-      'note.saved': 'Saved',
-      'note.error': 'Failed: {message}',
       'memory.workspace': 'Workspace: {key}',
       'memory.sharedTitle': 'Shared memory (every workspace)',
       'memory.proposed': 'Proposed by the model (waiting for you)',
@@ -416,7 +394,6 @@ window.__ModuleLoader__.load({
       // 每日日志：等宽流水账，日期标题加重
       // 知识库两页 tab
       'font-size:13px;color:var(--dsw-alias-label-secondary,#555)}',
-      '.lc-textarea.lc-note{width:100%;min-height:300px;font-family:ui-monospace,monospace;font-size:12px;line-height:1.6;resize:vertical}',
     ].join('');
 
     /** 只替换 `{name}`；locale 服务自身通常也会插值，这里兜底。 */
@@ -969,153 +946,6 @@ window.__ModuleLoader__.load({
       instructions: '',
       persona: '',
     };
-    /**
-     * 工作区笔记面板：读当前工作区笔记 + 追加/覆盖保存。
-     *
-     * 刻意做得简单：每工作区一个 Markdown，正文不进注入，按需读。
-     */
-    function NotePanel(props) {
-      const textRef = React.useRef(null);
-      textRef.current = makeText(props);
-      const t = textRef.current;
-      const [open, setOpen] = React.useState(false);
-      const [text, setText] = React.useState('');
-      const [notice, setNotice] = React.useState(null);
-      const [busy, setBusy] = React.useState(false);
-      const [mode, setMode] = React.useState('append');
-      const [workspace, setWorkspace] = React.useState('');
-      const alive = React.useRef(true);
-
-      React.useEffect(() => {
-        alive.current = true;
-        return () => {
-          alive.current = false;
-        };
-      }, []);
-
-      const load = React.useCallback(async (target) => {
-        const ws = target ?? workspace;
-        if (!ws) return;
-        try {
-          const result = await request('GET', `/note?workspace=${encodeURIComponent(ws)}`);
-          if (!alive.current) return;
-          setText(result?.result?.text ?? '');
-        } catch (error) {
-          if (alive.current) setNotice({ ok: false, text: t('note.error', { message: messageOf(error) }) });
-        }
-      }, [workspace]);
-
-      // 打开时先问 /memory 当前有哪些工作区，取第一个（与记忆面板 fallback 一致）。
-      React.useEffect(() => {
-        if (!open) return;
-        void (async () => {
-          try {
-            const data = await request('GET', '/memory');
-            if (!alive.current) return;
-            const groups = data?.result?.workspaces ?? [];
-            const ws = props.workspaceId ?? groups[0]?.id ?? '';
-            setWorkspace(ws);
-            await load(ws);
-          } catch (error) {
-            if (alive.current) setNotice({ ok: false, text: t('note.error', { message: messageOf(error) }) });
-          }
-        })();
-      }, [open, props.workspaceId, load]);
-
-      const save = async () => {
-        if (!text.trim()) return;
-        setBusy(true);
-        setNotice(null);
-        try {
-          await request('POST', '/note', { text, mode, workspaceId: workspace });
-          if (!alive.current) return;
-          setNotice({ ok: true, text: mode === 'replace' ? t('note.saved') : t('note.appended') });
-          await load(workspace);
-        } catch (error) {
-          if (alive.current) setNotice({ ok: false, text: t('note.error', { message: messageOf(error) }) });
-        } finally {
-          if (alive.current) setBusy(false);
-        }
-      };
-
-      return h(
-        'div',
-        { className: 'lc-navWrap' },
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'lc-nav',
-            onClick: () => setOpen(true),
-            title: t('note.title'),
-            'data-lc-nav': 'note',
-          },
-          h('span', null, t('note.open')),
-        ),
-        !open
-          ? null
-          : h(
-              'div',
-              { className: 'lc-scrim', role: 'presentation' },
-              h(
-                'div',
-                { className: 'lc-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('note.title') },
-                h(
-                  'div',
-                  { className: 'lc-dialogHead' },
-                  h('span', { className: 'lc-title' }, t('note.title')),
-                  h(
-                    'span',
-                    { className: 'lc-actions' },
-                    h('button', { type: 'button', className: 'lc-btn', disabled: busy, onClick: () => void load() }, t('panel.refresh')),
-                    h('button', { type: 'button', className: 'lc-btn', onClick: () => setOpen(false) }, t('panel.close')),
-                  ),
-                ),
-                h(
-                  'div',
-                  { className: 'lc-dialogBody' },
-                  h('p', { className: 'lc-hint' }, t('note.hint')),
-                  notice ? h('p', { className: notice.ok ? 'lc-formHint' : 'lc-formHint lc-badgeWarn' }, notice.text) : null,
-                  h('textarea', {
-                    className: 'lc-textarea lc-note',
-                    value: text,
-                    placeholder: t('note.placeholder'),
-                    onChange: (e) => setText(e && e.target ? e.target.value : ''),
-                    'data-lc-field': 'note-text',
-                  }),
-                  h(
-                    'div',
-                    { className: 'lc-actions' },
-                    h(
-                      'button',
-                      { type: 'button', className: 'lc-btn', disabled: busy || !text.trim(), onClick: () => void save() },
-                      mode === 'replace' ? t('note.saveReplace') : t('note.saveAppend'),
-                    ),
-                    h(
-                      'button',
-                      {
-                        type: 'button',
-                        className: mode === 'append' ? 'lc-btn' : 'lc-linkBtn',
-                        onClick: () => setMode('append'),
-                      },
-                      t('note.modeAppend'),
-                    ),
-                    h(
-                      'button',
-                      {
-                        type: 'button',
-                        className: mode === 'replace' ? 'lc-btn' : 'lc-linkBtn',
-                        onClick: () => setMode('replace'),
-                      },
-                      t('note.modeReplace'),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-      );
-    }
-
     /**
      * 用户自有的助手设定：称呼 / 名字 / 风格 / 长期指令 / 人设。
      *
@@ -1952,18 +1782,6 @@ window.__ModuleLoader__.load({
         ),
       );
 
-      // 工作区笔记：每工作区一个 Markdown，正文不进注入。
-      ctx.slots.inject('sidebar.footer.action', () =>
-        ctx.slots.register(
-          {
-            name: 'sidebar.footer.action',
-            id: 'lifecycle-cache-note',
-            order: 43,
-            locale: NS,
-          },
-          NotePanel,
-        ),
-      );
     }
 
     return { inject: ['slots', 'locale'], apply };

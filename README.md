@@ -35,13 +35,11 @@ Plugins → Add plugin → 选本目录
 | 会话面板 | 侧栏底部 → **会话** | 会话清单 + 标题 + 删除（移到回收站，可反悔） |
 | 个性化 | 侧栏底部 → **个性化** | 称呼 / 名字 / 风格 / 长期指令 / 人设，**只有你能写** |
 | 记忆面板 | 侧栏底部 → **记忆** | 共享 + 每个工作区一组，模型提议、你点头才落库 |
-| 笔记面板 | 侧栏底部 → **笔记** | 当前工作区一个 Markdown，追加或覆盖；不注入，需要时我读 |
 | `lifecycle_cache_status` | 模型调用 | 只读体检：探测结论、闸门判定、记忆用量 |
 | `lifecycle_cache_clean` | 模型调用 | 经闸门释放引擎，`confirm: true` 才动手 |
 | `lifecycle_memory_propose` | 模型调用 | 共享层的写入：只进「待确认」队列，你接受才落库 |
 | `lifecycle_memory_remember` | 模型调用 | **工作区层可直接写，无字数限制**；共享层自动转成待确认提议（同样无字数限制） |
 | `lifecycle_memory_search` | 模型调用 | 按关键词检索已落库的记忆（无向量） |
-| `note_read` / `note_write` | 模型调用 | 当前工作区笔记：读全文 / 追加一节或覆盖；正文不进注入 |
 | 会话删除监听 | 自动 | 会话目录消失 → 释放租约 → 过闸门 |
 | 上下文压缩钩子 | 自动 | `compaction/end` 且压缩成功 → 过闸门清一次（失败不清） |
 | 清理结果提示 | 自动（全局浮层） | 释放成功弹一条；没探测到本地部署时也弹一条「这次没有清理」 |
@@ -273,11 +271,10 @@ Plugins → Add plugin → 选本目录
 | 路径 | 职责 |
 |---|---|
 | `index.js` | 插件入口：注册工具、记忆注入、会话监听、UI 的 HTTP 面 |
-| `client.js` | Client 半边：状态卡 + 四个侧栏面板（React + 主题变量，无宿主 Client 包） |
+| `client.js` | Client 半边：状态卡 + 三个侧栏面板（React + 主题变量，无宿主 Client 包） |
 | `cordis.patch.yml` | 组合包 patch：插入一行插件条目 |
 | `lib/host/runtime.js` | 运行时：探测 → 闸门 → 释放，记忆文本与删除后处理 |
-| `lib/host/tools.js` | 七个工具定义与文本渲染 |
-| `lib/core/note-store.js` | 工作区笔记：每工作区一个 Markdown，追加/覆盖，正文不注入 |
+| `lib/host/tools.js` | 五个工具定义与文本渲染 |
 | `lib/host/web-api.js` | UI 的 HTTP 面：认证 → 路由（不做判定） |
 | `lib/host/session-store.js` | 会话清单与「移到回收站」：uuid 收敛、空闲窗口、占用检测、标题读取 |
 | `lib/host/session-watcher.js` | 会话目录监听（轮询，跨平台一致） |
@@ -296,7 +293,7 @@ Plugins → Add plugin → 选本目录
 ## 测试
 
 ```bash
-node --test               # 268 项，266 pass / 2 skip
+node --test               # 257 项，255 pass / 2 skip
 ```
 
 skip 的两项是 macOS-only 的真实下降断言（V2/V2b）。

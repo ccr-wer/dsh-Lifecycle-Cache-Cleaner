@@ -131,7 +131,6 @@ test('C4 apply 注册插件页配置区、会话面板与个性化面板，并�
   assert.deepEqual(ids, [
     'lifecycle-cache-config',
     'lifecycle-cache-memory',
-    'lifecycle-cache-note',
     'lifecycle-cache-profile',
     'lifecycle-cache-sessions',
     'lifecycle-cache-toast',
@@ -148,7 +147,7 @@ test('C4 apply 注册插件页配置区、会话面板与个性化面板，并�
   assert.equal(toast.options.name, 'shell.overlay');
   assert.equal(typeof toast.component, 'function');
 
-  for (const id of ['lifecycle-cache-sessions', 'lifecycle-cache-profile', 'lifecycle-cache-memory', 'lifecycle-cache-note']) {
+  for (const id of ['lifecycle-cache-sessions', 'lifecycle-cache-profile', 'lifecycle-cache-memory']) {
     const panel = slots.find((slot) => slot.options.id === id);
     assert.equal(panel.options.name, 'sidebar.footer.action');
     assert.equal(panel.options.locale, 'lifecycle-cache-cleaner');
