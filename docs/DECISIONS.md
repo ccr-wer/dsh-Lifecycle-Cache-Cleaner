@@ -923,6 +923,27 @@ D49 留下一个"工作区笔记"，很快发现它还是多余：
 工具回到 5 个，侧栏回到 3 个（会话 / 个性化 / 记忆）。
 旧笔记文件 `memory/notes/` 留在磁盘不删，代码已不读写。
 
+## D51. 适配 DSH 0.3 的认证 API（0.26.1）
+
+**症状**：记忆面板与个性化面板报
+`cannot get property "connection.authentication" without inject`。
+
+**根因**：DSH v0.2.2-rc.2 起重构了认证——Connection 移除
+`admitConnection` / `requestRejection` / `ConnectionAdmission`，默认 Token 登录迁入
+`@deepseek-ai/dsh-host-authentication-token`；`webServer.register` 新增
+`auth: 'anonymous' | 'required' | 'deny'`（默认 required），准入后的 Peer 作为
+**handler 末尾参数**传入。插件仍在调 `connection.admit(req)`，该 API 已不存在，
+Cordis 解析依赖时抛上述错误。
+
+**修复**：
+
+1. 路由显式声明 `auth: 'required'`；
+2. handler 接收末尾的 `peer` 并下传；
+3. `admit(req, connection)` 改为 `admitPeer(peer, req, connection)`：
+   **peer 优先**（只判 `peer.principal.kind === 'owner'`），
+   仅当宿主不传 peer（旧版）时才回退旧的 `connection.admit`；
+4. 新版路径绝不触碰 `connection` 的认证属性。
+
 ## T11. 非 macOS 尚未做过真机显存断言
 
 采样器补齐后，Windows/Linux 的解析逻辑有单元测试覆盖，但**没有在真机上验证过“删除会话 -> 显存真的掉下来”**。V2/V2b 在非 macOS 上 skip，这是目前唯一跑过真实下降断言的平台。
