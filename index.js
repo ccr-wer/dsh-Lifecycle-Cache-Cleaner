@@ -239,13 +239,14 @@ export function apply(ctx, config = {}) {
     });
   }
 
-  // UI 的 HTTP 面：同样只能靠 ctx.inject 等 webServer/connection 上线。
+  // UI 的 HTTP 面：只等 webServer 上线（认证交给宿主 auth: 'required' + Peer，
+  // 不再 inject connection —— 少一个依赖就少一个启动失败点）。
   // `ctx.get` 用来判断“这是不是真正的 Cordis Context”——纯对象假 ctx（测试）
   // 没有 get()，也没有可选服务解析能力，此时不注册第二条 inject，
   // 免得既有测试的 inject 调用序列被改变。
   if (typeof ctx.inject === 'function' && typeof ctx.get === 'function') {
     /**
-     * workspaceRegistry 是可选服务，而且可能晚于 webServer/connection 就绪。
+     * workspaceRegistry 是可选服务，而且可能晚于 webServer 就绪。
      * 只在 web 注入回调里 `ctx.get()` 一次会拿到 undefined，并且**永远**是 undefined——
      * 表现就是：新建了工作区，记忆面板里却一直只有旧的那些组。
      * 所以单独 inject 一份实时引用，回调触发时才赋值。
@@ -270,7 +271,7 @@ export function apply(ctx, config = {}) {
     };
     let reportedMissingRegistry = false;
 
-    ctx.inject(['webServer', 'connection'], (webCtx) => {
+    ctx.inject(['webServer'], (webCtx) => {
       const listWorkspaces = () => {
         const registry = getWorkspaceRegistry();
         if (!registry || typeof registry.list !== 'function') {
@@ -297,7 +298,6 @@ export function apply(ctx, config = {}) {
       const dispose = registerWebApi({
         runtime,
         webServer: webCtx.webServer,
-        connection: webCtx.connection,
         sessionsDir,
         trashDir: path.join(runtime.rootDir, 'lifecycle-cache', 'trash'),
         minIdleMs: config.sessionDeleteMinIdleMs ?? 120000,

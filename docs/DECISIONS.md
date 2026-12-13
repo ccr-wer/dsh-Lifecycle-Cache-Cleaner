@@ -944,6 +944,37 @@ Cordis 解析依赖时抛上述错误。
    仅当宿主不传 peer（旧版）时才回退旧的 `connection.admit`；
 4. 新版路径绝不触碰 `connection` 的认证属性。
 
+## D52. 升级免疫的三道防护（0.26.2）
+
+DSH 处于 RC 阶段，API 会继续变，**没有真正一劳永逸的办法**。能做的是把
+"升级就炸"缩小成"升级时明确提示"。
+
+**第一道：早失败（engines.dsh）**
+
+```json
+"engines": { "node": ">=18.17", "dsh": "^0.3.0-rc.1" }
+```
+
+按 dsh-version.md：下界取**运行版本原文**（含预发布后缀）。
+不兼容时 DSH 在加载阶段返回 `incompatible-version`，而不是让面板报 Cordis 内部错。
+
+**第二道：少依赖**
+
+UI 的 HTTP 面原先 `ctx.inject(['webServer', 'connection'])`。风险在于：
+**任一依赖永不就绪，整个 web-api 就不注册**，三个面板全挂。
+认证现已交给宿主（`auth: 'required'` + handler 末尾 Peer），
+所以 `connection` 完全不需要 —— 已从 inject 中移除。
+`web-api.js` 仍保留 `connection` 参数，但仅供测试与旧宿主回退，生产路径不碰。
+
+**第三道（未做）：软失败**
+
+apply 时探测关键 API，缺失就在状态卡里显示一条"与当前 DSH 版本不兼容"，
+而不是让各面板各报一串错。暂缓。
+
+**流程上**：DSH 升级后，读 `docs/upgrade-guide/README.md`，
+按插件用到的面（webServer / connection / systemPrompt / slots / tools / session 事件）
+筛出相关条目，再决定改动。这次就是靠 `v0.2.2-rc.2/connection-page-peer` 定位的。
+
 ## T11. 非 macOS 尚未做过真机显存断言
 
 采样器补齐后，Windows/Linux 的解析逻辑有单元测试覆盖，但**没有在真机上验证过“删除会话 -> 显存真的掉下来”**。V2/V2b 在非 macOS 上 skip，这是目前唯一跑过真实下降断言的平台。
