@@ -170,3 +170,73 @@ test('G20 短文本不附加任何提示', async () => {
   const text = await tool.execute({ text: '端口用 11434', scope: 'workspace', workspace: 'C:\\ws' }, {});
   assert.equal(/knowledge_write/.test(text), false);
 });
+
+// ---------------------------------------------------------------------------
+// 工作区来源：会话目录优先（真实事故：在 D:\APK 会话里把记忆写进了 liminal-01）
+// ---------------------------------------------------------------------------
+
+test('G21 会话目录优先：模型把 workspace 填错也不会写错地方', async () => {
+  const runtime = makeRuntime();
+  const tool = createRememberMemoryTool(runtime);
+  const exec = { parent: { host: { cwd: 'D:\\APK' } } };
+
+  const text = await tool.execute(
+    { text: '这个项目用 pnpm', scope: 'workspace', workspace: 'D:\\UnityProjects\\liminal-01' },
+    exec,
+  );
+
+  assert.match(text, /已忽略参数里的 workspace/);
+  assert.equal(runtime.memory.list({ scope: 'workspace', workspaceId: 'D:\\APK' }).length, 1, '写进会话目录');
+  assert.equal(
+    runtime.memory.list({ scope: 'workspace', workspaceId: 'D:\\UnityProjects\\liminal-01' }).length,
+    0,
+    '不能写进模型手填的那个',
+  );
+});
+
+test('G22 拿不到会话目录时退回 workspace 参数', async () => {
+  const runtime = makeRuntime();
+  const tool = createRememberMemoryTool(runtime);
+
+  const text = await tool.execute({ text: '退回参数', scope: 'workspace', workspace: 'C:\\ws' }, {});
+
+  assert.match(text, /已写入/);
+  assert.equal(/已忽略/.test(text), false);
+  assert.equal(runtime.memory.list({ scope: 'workspace', workspaceId: 'C:\\ws' }).length, 1);
+});
+
+test('G23 会话目录与参数都没有时明确拒绝', async () => {
+  const runtime = makeRuntime();
+  const tool = createRememberMemoryTool(runtime);
+
+  const text = await tool.execute({ text: 'x', scope: 'workspace' }, {});
+
+  assert.match(text, /未写入/);
+  assert.equal(runtime.memory.list({ scope: 'workspace' }).length, 0);
+});
+
+test('G24 检索默认作用在会话目录上', async () => {
+  const runtime = makeRuntime();
+  const write = createRememberMemoryTool(runtime);
+  const search = createSearchMemoryTool(runtime);
+  const exec = { parent: { host: { cwd: 'D:\\APK' } } };
+
+  await write.execute({ text: '端口 8080', scope: 'workspace' }, exec);
+  await write.execute({ text: '别的项目的端口 9090', scope: 'workspace', workspace: 'C:\\other' }, {});
+
+  const hit = await search.execute({ query: '端口', scope: 'workspace' }, exec);
+  assert.match(hit, /端口 8080/);
+  assert.equal(/9090/.test(hit), false, '不能把别的工作区条目也查出来');
+});
+
+test('G25 共享提议不受会话目录影响', async () => {
+  const runtime = makeRuntime();
+  const tool = createRememberMemoryTool(runtime);
+  const exec = { parent: { host: { cwd: 'D:\\APK' } } };
+
+  const text = await tool.execute({ text: '跨项目规则', scope: 'shared' }, exec);
+
+  assert.match(text, /共享记忆需要用户确认/);
+  assert.equal(/已忽略/.test(text), false, '共享层本来就没有 workspace 概念');
+  assert.equal(runtime.proposals.list().length, 1);
+});

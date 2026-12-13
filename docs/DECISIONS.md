@@ -975,6 +975,29 @@ apply 时探测关键 API，缺失就在状态卡里显示一条"与当前 DSH �
 按插件用到的面（webServer / connection / systemPrompt / slots / tools / session 事件）
 筛出相关条目，再决定改动。这次就是靠 `v0.2.2-rc.2/connection-page-peer` 定位的。
 
+## D53. 工作区来源改为「会话目录优先」（0.27.0）
+
+**真实事故**：在 `D:\APK` 会话里，模型把 `lifecycle_memory_remember` 的
+`workspace` 参数填成了 `D:\UnityProjects\liminal-01`（上下文里有那个项目的交接讨论），
+记忆因此写进了错误的工作区——而**注入按会话 cwd 读**，那条记忆永远不会出现在眼前。
+
+**根因**：`workspace` 是模型手填的字符串，没有任何权威来源可比对。
+宿明明知道答案：`ToolExecutionInput.parent.host.cwd` 就是当前会话目录。
+
+**决定**：
+
+1. 新增 `sessionCwd(exec)` 读 `exec.parent.host.cwd`；
+2. `resolveWorkspace(args, exec)`：**会话目录优先**，拿不到才退回 `workspace` 参数；
+3. 两者都有但不同时，用会话目录，并在返回文案里**明确告知**被忽略的值——
+   静默纠正会让人以为写到了别处；
+4. `workspace` 参数从「必填」降级为「仅当宿主不给会话目录时的兜底」；
+5. 三个记忆工具（remember / search / propose）统一走这条路径。
+
+**不支持的**：在 A 会话里给 B 工作区写记忆。真需要跨工作区时，切到那个工作区再说——
+写进去也注入不到，等于白写。
+
+**旧数据**：错误工作区里的历史条目不清洗（无法自动判断哪些是错的），面板里可见可删。
+
 ## T11. 非 macOS 尚未做过真机显存断言
 
 采样器补齐后，Windows/Linux 的解析逻辑有单元测试覆盖，但**没有在真机上验证过“删除会话 -> 显存真的掉下来”**。V2/V2b 在非 macOS 上 skip，这是目前唯一跑过真实下降断言的平台。
