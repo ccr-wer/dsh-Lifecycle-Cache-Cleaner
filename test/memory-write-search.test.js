@@ -240,3 +240,45 @@ test('G25 共享提议不受会话目录影响', async () => {
   assert.equal(/已忽略/.test(text), false, '共享层本来就没有 workspace 概念');
   assert.equal(runtime.proposals.list().length, 1);
 });
+
+test('G26 exec 没有 host.cwd 时，用 agent 会话目录兜底（桌面宿主实际形态）', async () => {
+  const runtime = makeRuntime();
+  runtime.setCwdResolver((id) => (id === 'agent-1' ? 'D:\\APK' : null));
+  const tool = createRememberMemoryTool(runtime);
+
+  const text = await tool.execute({ text: '兜底路径', scope: 'workspace' }, { agent: { id: 'agent-1' } });
+
+  assert.match(text, /已写入/);
+  assert.equal(runtime.memory.list({ scope: 'workspace', workspaceId: 'D:\\APK' }).length, 1);
+});
+
+test('G27 模型把 workspace 填成别的项目时，agent 会话目录仍然优先', async () => {
+  const runtime = makeRuntime();
+  runtime.setCwdResolver((id) => (id === 'agent-1' ? 'D:\\APK' : null));
+  const tool = createRememberMemoryTool(runtime);
+
+  const text = await tool.execute(
+    { text: '防串台', scope: 'workspace', workspace: 'D:\\UnityProjects\\liminal-01' },
+    { agent: { id: 'agent-1' } },
+  );
+
+  assert.match(text, /已忽略参数里的 workspace/);
+  assert.equal(runtime.memory.list({ scope: 'workspace', workspaceId: 'D:\\APK' }).length, 1);
+  assert.equal(
+    runtime.memory.list({ scope: 'workspace', workspaceId: 'D:\\UnityProjects\\liminal-01' }).length,
+    0,
+  );
+});
+
+test('G28 解析器抛错时不炸，退回参数或明确拒绝', async () => {
+  const runtime = makeRuntime();
+  runtime.setCwdResolver(() => {
+    throw new Error('boom');
+  });
+  const tool = createRememberMemoryTool(runtime);
+
+  const text = await tool.execute({ text: 'x', scope: 'workspace' }, { agent: { id: 'a' } });
+
+  assert.match(text, /未写入/);
+  assert.ok(runtime.diagnostics.some((line) => line.includes('cwdForAgent')));
+});

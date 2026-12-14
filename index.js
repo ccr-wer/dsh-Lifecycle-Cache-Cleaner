@@ -65,6 +65,21 @@ export function apply(ctx, config = {}) {
     config,
   });
 
+  /**
+   * 工具执行上下文里 `exec.agent` 只有 id；这里把它解析回会话 cwd。
+   * 用 `ctx.get('agents')` 而不是 inject：agents 服务可能晚就绪，
+   * 每次调用时再取能接上。
+   */
+  runtime.setCwdResolver((agentId) => {
+    try {
+      const agents = typeof ctx.get === 'function' ? ctx.get('agents') : undefined;
+      const agent = agents?.get?.(agentId);
+      return agent?.session?.header?.cwd ?? null;
+    } catch {
+      return null;
+    }
+  });
+
   const registerTools = () => {
     const disposers = [];
     disposers.push(ctx.tools.register(createStatusTool(runtime)));
