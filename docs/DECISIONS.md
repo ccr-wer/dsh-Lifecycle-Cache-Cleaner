@@ -1056,6 +1056,10 @@ apply 时探测关键 API，缺失就在状态卡里显示一条"与当前 DSH �
 
 **还没做**：包名 / 仓库名 / 配置 id 仍是旧名（下一步定名）；未发版。
 
+**对外推荐**：README 指向**同一作者（ccr-wer）**的另一个插件
+[`dsh-local-review-loop`](https://github.com/ccr-wer/dsh-local-review-loop)——本地模型扫描 /
+清理体系更全面，需要的用户去那边。
+
 ## T11. 非 macOS 尚未做过真机显存断言
 
 采样器补齐后，Windows/Linux 的解析逻辑有单元测试覆盖，但**没有在真机上验证过“删除会话 -> 显存真的掉下来”**。V2/V2b 在非 macOS 上 skip，这是目前唯一跑过真实下降断言的平台。
