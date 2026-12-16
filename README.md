@@ -1,6 +1,7 @@
-# dsh-lifecycle-cache-cleaner
+# dsh-memory-desk
 
-> 包名是 0.29.0 之前的遗留（新名字还没定）；功能上已经和「缓存清理」无关了。
+> 0.29.0 起改名 **dsh-memory-desk**（旧名 `dsh-lifecycle-cache-cleaner`）。现在只做
+> **会话管理 + 长期记忆 + 个性化**，和「缓存清理」无关了。
 
 DSH 的**会话管理 + 长期记忆 + 个性化**插件：
 
@@ -135,8 +136,8 @@ Plugins → Add plugin → 选本目录
 ## 配置
 
 ```yaml
-- id: lifecycle-cache-cleaner
-  name: 'dsh-lifecycle-cache-cleaner'
+- id: memory-desk
+  name: 'dsh-memory-desk'
   config:
     rootDir: 'C:\\Users\\you\\.dsh'   # 不填则取 DSH_HOME，再退到 ~/.dsh
     sessionsDir: ...                  # 不填 = <rootDir>/sessions
@@ -154,18 +155,18 @@ Plugins → Add plugin → 选本目录
 
 | 方法 | 路径 | 作用 |
 |---|---|---|
-| `GET` | `/lifecycle-cache/api/sessions` | 会话清单 + `minIdleMs` + `orphans` |
-| `POST` | `/lifecycle-cache/api/sessions/delete` | `{ id, confirm: true, currentSessionId? }` |
-| `POST` | `/lifecycle-cache/api/sessions/repair` | 摘掉「索引有、目录没了」的失效记录 |
-| `GET` | `/lifecycle-cache/api/profile` | 读用户设定 + 风格枚举 |
-| `PUT` | `/lifecycle-cache/api/profile` | 保存（合并式，校验失败不落盘） |
-| `GET` | `/lifecycle-cache/api/memory` | 共享组 + 工作区组 + 待确认提议 + 预算 |
-| `POST` | `/lifecycle-cache/api/memory/entry` | `{ scope, workspaceId?, text }` |
-| `POST` | `/lifecycle-cache/api/memory/entry/remove` | `{ id, confirm: true }`（可恢复被取代版本） |
-| `POST` | `/lifecycle-cache/api/memory/pending/accept` | `{ id }` 接受提议 |
-| `POST` | `/lifecycle-cache/api/memory/pending/reject` | `{ id }` 拒绝提议 |
-| `PUT` | `/lifecycle-cache/api/memory/doc` | `{ workspaceId, text }`（UI 不暴露，留给库/手工） |
-| `POST` | `/lifecycle-cache/api/memory/doc/archive` | `{ workspaceId, confirm: true }`（同上） |
+| `GET` | `/memory-desk/api/sessions` | 会话清单 + `minIdleMs` + `orphans` |
+| `POST` | `/memory-desk/api/sessions/delete` | `{ id, confirm: true, currentSessionId? }` |
+| `POST` | `/memory-desk/api/sessions/repair` | 摘掉「索引有、目录没了」的失效记录 |
+| `GET` | `/memory-desk/api/profile` | 读用户设定 + 风格枚举 |
+| `PUT` | `/memory-desk/api/profile` | 保存（合并式，校验失败不落盘） |
+| `GET` | `/memory-desk/api/memory` | 共享组 + 工作区组 + 待确认提议 + 预算 |
+| `POST` | `/memory-desk/api/memory/entry` | `{ scope, workspaceId?, text }` |
+| `POST` | `/memory-desk/api/memory/entry/remove` | `{ id, confirm: true }`（可恢复被取代版本） |
+| `POST` | `/memory-desk/api/memory/pending/accept` | `{ id }` 接受提议 |
+| `POST` | `/memory-desk/api/memory/pending/reject` | `{ id }` 拒绝提议 |
+| `PUT` | `/memory-desk/api/memory/doc` | `{ workspaceId, text }`（UI 不暴露，留给库/手工） |
+| `POST` | `/memory-desk/api/memory/doc/archive` | `{ workspaceId, confirm: true }`（同上） |
 
 已移除：`GET /status`、`POST /clean`。
 
@@ -232,6 +233,6 @@ U web 传输层（认证 / 路由 / 错误），C Client 半边。
 > 界面验收分两半：`node --test` 只证明接线与文案；卡片是否真的长在页面上，
 > 必须在装好的界面里看。
 
-更多取舍见 [`docs/DECISIONS.md`](docs/DECISIONS.md)（0.29.0 的改动看 **D55**）。
+更多取舍见 [`docs/DECISIONS.md`](docs/DECISIONS.md)（0.29.0 的改动看 **D55 / D56**）。
 
 MIT © ccr-wer

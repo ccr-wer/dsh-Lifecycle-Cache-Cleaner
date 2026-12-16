@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Sessions, memory & personalization",
-    "description": "Manages DSH sessions, long-term memory, and personalization: a session list with safe delete-to-trash and undo, shared/workspace memory injected into the prompt with three memory tools, a panel and a confirmation queue, plus user-only settings for how you are addressed, names, style, standing instructions, and persona."
+    "title": "Memory Desk",
+    "description": "DSH's memory desk: a session list with safe delete-to-trash and undo, shared/workspace memory injected into the prompt with three memory tools, a panel and a confirmation queue, plus user-only settings for how you are addressed, names, style, standing instructions, and persona."
   }
 }

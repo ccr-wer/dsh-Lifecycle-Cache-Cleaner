@@ -1054,11 +1054,36 @@ apply 时探测关键 API，缺失就在状态卡里显示一条"与当前 DSH �
 `<rootDir>/lifecycle-cache/`），已有数据无需迁移。`WorkspaceMemoryStore` 等
 与整段文档有关的历史接口仍保留（未在本次清理范围内）。
 
-**还没做**：包名 / 仓库名 / 配置 id 仍是旧名（下一步定名）；未发版。
+**还没做**：包名 / 仓库名 / 配置 id 当时仍是旧名（D56 已改包名）；未发版。
 
 **对外推荐**：README 指向**同一作者（ccr-wer）**的另一个插件
 [`dsh-local-review-loop`](https://github.com/ccr-wer/dsh-local-review-loop)——本地模型扫描 /
 清理体系更全面，需要的用户去那边。
+
+## D56. 改名 `dsh-memory-desk`（0.29.0）
+
+**背景**：0.29.0 砍掉清理链路后，旧名 `dsh-lifecycle-cache-cleaner` 已经名不副实。
+查过 npm 占用：`dsh-session-memory` / `dsh-memory-keeper` / `dsh-remember` 等已被别人占用，
+`dsh-memory-desk` 空闲，用户选定这个新名字（2026-12-16）。
+
+**改动**：
+
+1. npm 包名 `dsh-memory-desk`；`cordis.patch.yml` 的 id 改为 `memory-desk`、moduleName 改为
+   `dsh-memory-desk`；client bundle id、locale 命名空间（`memory-desk`）、侧栏 slot id
+   （`memory-desk-sessions/-profile/-memory`）一并改；HTTP 前缀改为 `/memory-desk/api`。
+2. README 标题 / 配置示例 / 接口表同步；`package.json` 的 repository/homepage/bugs 指向
+   `github.com/ccr-wer/dsh-memory-desk`；locale 元标题：中文「记忆工作台」/ 英文 "Memory Desk"。
+3. 版本仍是 **0.29.0**——清理与改名算同一个未发布版本。
+
+**故意不改的**：
+
+- 数据路径 `<rootDir>/lifecycle-cache/`（`profile.json`、`trash`）保持旧路径，避免现有数据丢；
+  记忆仍在 `<rootDir>/memory/`。
+- CSS 前缀 `.lc-`、`data-lc-*` 属性保留（纯内部标记，无用户可见影响）。
+- 旧包 `dsh-lifecycle-cache-cleaner` 的 npm 0.28.0 仍在线；新包发布后再 deprecate 旧包并指向新名。
+
+**外部状态**：GitHub 仓库改名为 `ccr-wer/dsh-memory-desk`（旧 URL 会重定向）；AtomGit 仓库
+暂时沿用旧地址，尚未改名。**未推送、未发 npm**。
 
 ## T11. 非 macOS 尚未做过真机显存断言
 

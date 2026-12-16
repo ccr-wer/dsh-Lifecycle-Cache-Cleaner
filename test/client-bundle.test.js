@@ -129,21 +129,21 @@ test('C4 apply 只注册三个侧栏面板，并注册中英文字典（状态�
 
   const ids = slots.map((slot) => slot.options.id).sort();
   assert.deepEqual(ids, [
-    'lifecycle-cache-memory',
-    'lifecycle-cache-profile',
-    'lifecycle-cache-sessions',
+    'memory-desk-memory',
+    'memory-desk-profile',
+    'memory-desk-sessions',
   ]);
   assert.equal(slots.some((slot) => slot.options.name === 'plugins.bundle.config'), false, '插件页状态卡已随 D55 移除');
   assert.equal(slots.some((slot) => slot.options.name === 'shell.overlay'), false, '清理结果浮层已随 D55 移除');
 
-  for (const id of ['lifecycle-cache-sessions', 'lifecycle-cache-profile', 'lifecycle-cache-memory']) {
+  for (const id of ['memory-desk-sessions', 'memory-desk-profile', 'memory-desk-memory']) {
     const panel = slots.find((slot) => slot.options.id === id);
     assert.equal(panel.options.name, 'sidebar.footer.action');
-    assert.equal(panel.options.locale, 'lifecycle-cache-cleaner');
+    assert.equal(panel.options.locale, 'memory-desk');
     assert.equal(typeof panel.component, 'function');
   }
 
-  const dict = dictionaries.get('lifecycle-cache-cleaner');
+  const dict = dictionaries.get('memory-desk');
   assert.ok(dict, '字典没注册');
   assert.equal(dict.zh['panel.delete'], '删除');
   assert.equal(dict.en['panel.delete'], 'Delete');
@@ -181,7 +181,7 @@ test('C8 会话面板收起时只渲染入口按钮，不渲染对话框', () =>
   const { mod } = loadBundle();
   const { ctx, slots } = makeClientCtx();
   mod.apply(ctx);
-  const Panel = slots.find((slot) => slot.options.id === 'lifecycle-cache-sessions').component;
+  const Panel = slots.find((slot) => slot.options.id === 'memory-desk-sessions').component;
 
   const tree = Panel({ wide: true, t: (key) => key });
   const buttons = findAll(tree, (node) => node.type === 'button');
@@ -195,7 +195,7 @@ test('C9 个性化面板收起时只有一个入口按钮，不渲染表单', ()
   const { mod } = loadBundle();
   const { ctx, slots } = makeClientCtx();
   mod.apply(ctx);
-  const Panel = slots.find((slot) => slot.options.id === 'lifecycle-cache-profile').component;
+  const Panel = slots.find((slot) => slot.options.id === 'memory-desk-profile').component;
 
   const tree = Panel({ wide: true, t: (key) => key });
   const buttons = findAll(tree, (node) => node.type === 'button');
@@ -210,7 +210,7 @@ test('C10 记忆面板收起时只有一个入口按钮，不渲染列表或编�
   const { mod } = loadBundle();
   const { ctx, slots } = makeClientCtx();
   mod.apply(ctx);
-  const Panel = slots.find((slot) => slot.options.id === 'lifecycle-cache-memory').component;
+  const Panel = slots.find((slot) => slot.options.id === 'memory-desk-memory').component;
 
   const tree = Panel({ wide: true, t: (key) => key });
   const buttons = findAll(tree, (node) => node.type === 'button');

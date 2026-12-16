@@ -1,5 +1,5 @@
 /**
- * dsh-lifecycle-cache-cleaner —— Client 半边。
+ * dsh-memory-desk —— Client 半边。
  *
  * 三个侧栏面板，共用同一个 Host HTTP 面：
  *   1. 「会话」面板：列出会话、把选中的会话移到回收站。
@@ -14,14 +14,14 @@
  * 0.29.0 起插件页状态卡与清理提示随本地模型清理链路一起移除（D55）。
  */
 window.__ModuleLoader__.load({
-  id: 'dsh-lifecycle-cache-cleaner',
+  id: 'dsh-memory-desk',
   factory(require) {
     const React = require('react');
     const h = React.createElement;
 
-    const NS = 'lifecycle-cache-cleaner';
+    const NS = 'memory-desk';
     // 与 Host 侧 lib/host/web-api.js 的 ROUTE_BASE 必须一致。
-    const API = '/lifecycle-cache/api';
+    const API = '/memory-desk/api';
 
     /**
      * 会话/工作区列表的刷新入口。
@@ -1353,7 +1353,7 @@ window.__ModuleLoader__.load({
 
     function apply(ctx) {
       if (ctx && ctx.locale && typeof ctx.locale.register === 'function') {
-        ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'lifecycle-cache: dictionaries');
+        ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'memory-desk: dictionaries');
       }
       if (!ctx) return;
 
@@ -1386,7 +1386,7 @@ window.__ModuleLoader__.load({
         ctx.slots.register(
           {
             name: 'sidebar.footer.action',
-            id: 'lifecycle-cache-sessions',
+            id: 'memory-desk-sessions',
             order: 40,
             locale: NS,
           },
@@ -1399,7 +1399,7 @@ window.__ModuleLoader__.load({
         ctx.slots.register(
           {
             name: 'sidebar.footer.action',
-            id: 'lifecycle-cache-profile',
+            id: 'memory-desk-profile',
             order: 41,
             locale: NS,
           },
@@ -1412,7 +1412,7 @@ window.__ModuleLoader__.load({
         ctx.slots.register(
           {
             name: 'sidebar.footer.action',
-            id: 'lifecycle-cache-memory',
+            id: 'memory-desk-memory',
             order: 42,
             locale: NS,
           },

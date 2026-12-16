@@ -1,5 +1,5 @@
 {
-  "name": "dsh-lifecycle-cache-cleaner",
+  "name": "dsh-memory-desk",
   "version": "0.29.0",
   "description": "DSH 的会话管理、长期记忆与个性化：会话移到回收站（可反悔）、共享/工作区记忆注入与检索、用户自定的称呼/名字/风格/指令/人设",
   "type": "module",
@@ -52,11 +52,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ccr-wer/dsh-Lifecycle-Cache-Cleaner.git"
+    "url": "git+https://github.com/ccr-wer/dsh-memory-desk.git"
   },
-  "homepage": "https://github.com/ccr-wer/dsh-Lifecycle-Cache-Cleaner#readme",
+  "homepage": "https://github.com/ccr-wer/dsh-memory-desk#readme",
   "bugs": {
-    "url": "https://github.com/ccr-wer/dsh-Lifecycle-Cache-Cleaner/issues"
+    "url": "https://github.com/ccr-wer/dsh-memory-desk/issues"
   },
   "license": "MIT"
 }
