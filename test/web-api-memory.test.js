@@ -14,7 +14,6 @@ function makeRuntime() {
   const runtime = new HostRuntime({
     rootDir,
     workspaceId: 'ws-mem',
-    adapter: { probeEngine: async () => ({ installed: false, models: [], slots: [] }) },
   });
   return { rootDir, runtime };
 }

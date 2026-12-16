@@ -6,7 +6,7 @@ import path from 'node:path';
 
 import { registerWebApi, ROUTE_BASE } from '../lib/host/web-api.js';
 
-// W 系列：会话相关的两条接口。重点在“确认 → 移动 → 立刻走一次清理”，
+// W 系列：会话相关的接口。重点在“确认 → 移动”，
 // 以及认证、非法 id、缺目录这些拒绝路径。
 
 const UUID = '94f60096-4603-4885-a34f-a99f2693c5a9';
@@ -65,20 +65,9 @@ function captureRoute(options) {
 }
 
 function fakeRuntime() {
-  const removed = [];
   return {
-    removed,
     runtime: {
       diagnostics: [],
-      async status() {
-        return { engine: { state: 'absent', models: [], ownership: 'x' }, gate: { proceed: false, code: 'skip_absent' }, memory: {}, sessionWatcher: null, recentDeletions: [] };
-      },
-      async clean() {
-        return { released: false, code: 'skip_absent' };
-      },
-      async handleSessionsRemoved(paths) {
-        removed.push(...paths);
-      },
     },
   };
 }
@@ -116,9 +105,9 @@ test('W2 没带 confirm 的删除请求被 400 挡掉，目录不动', async () 
   assert.equal(fs.existsSync(path.join(env.sessionsDir, 'ws-a', `session-${UUID}`)), true);
 });
 
-test('W3 确认删除：目录进回收站，并立刻触发一次租约释放 + 闸门', async () => {
+test('W3 确认删除：目录进回收站，不再附带触发任何清理', async () => {
   const env = makeEnv();
-  const { runtime, removed } = fakeRuntime();
+  const { runtime } = fakeRuntime();
   const route = captureRoute({ runtime, connection: ownerConnection(), sessionsDir: env.sessionsDir, trashDir: env.trashDir });
 
   const res = await call(
@@ -131,9 +120,6 @@ test('W3 确认删除：目录进回收站，并立刻触发一次租约释放 +
   assert.equal(body.result.moved, true);
   assert.equal(body.result.session.key, `ws-a/session-${UUID}`);
   assert.equal(fs.existsSync(path.join(env.sessionsDir, 'ws-a', `session-${UUID}`)), false);
-
-  await new Promise((resolve) => setTimeout(resolve, 30));
-  assert.deepEqual(removed, [`ws-a/session-${UUID}`], '删除后要立刻走一次 handleSessionsRemoved');
 });
 
 test('W4 当前会话 / 不存在的会话都被拒绝，且回 409 + 原因', async () => {
@@ -167,7 +153,7 @@ test('W4 当前会话 / 不存在的会话都被拒绝，且回 409 + 原因', a
 
 test('W5 未通过认证时，会话接口一律拒绝且不碰文件', async () => {
   const env = makeEnv();
-  const { runtime, removed } = fakeRuntime();
+  const { runtime } = fakeRuntime();
   const route = captureRoute({ runtime, connection: { admit: () => ({ rejection: 401 }) }, sessionsDir: env.sessionsDir, trashDir: env.trashDir });
 
   const list = await call(route, makeReq());
@@ -179,7 +165,6 @@ test('W5 未通过认证时，会话接口一律拒绝且不碰文件', async ()
   );
   assert.equal(del.statusCode, 401);
   assert.equal(fs.existsSync(path.join(env.sessionsDir, 'ws-a', `session-${UUID}`)), true);
-  assert.deepEqual(removed, []);
 });
 
 test('W6 没配置会话目录时回 503，不崩', async () => {

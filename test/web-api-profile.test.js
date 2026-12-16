@@ -57,13 +57,6 @@ function captureRoute(options) {
 
 const fakeRuntime = () => ({
   diagnostics: [],
-  async status() {
-    return { engine: {}, gate: {}, memory: {}, sessionWatcher: null, recentDeletions: [] };
-  },
-  async clean() {
-    return { released: false, code: 'skip_absent' };
-  },
-  async handleSessionsRemoved() {},
 });
 
 async function call(route, req) {

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Lifecycle cache cleaner",
-    "description": "Manages KV cache lifetime for local DSH agents: an overflow gate, work-log persistence, one shared cleanup gate that never touches an engine it cannot prove is present, and shared/workspace memory injected into the prompt. Two tools report the probe verdict and release a local engine, and the plugin page shows an engine/gate/memory status card with a release button. Deleting a session releases the engine through the same gate."
+    "title": "Sessions, memory & personalization",
+    "description": "Manages DSH sessions, long-term memory, and personalization: a session list with safe delete-to-trash and undo, shared/workspace memory injected into the prompt with three memory tools, a panel and a confirmation queue, plus user-only settings for how you are addressed, names, style, standing instructions, and persona."
   }
 }

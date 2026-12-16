@@ -1021,6 +1021,41 @@ apply 时探测关键 API，缺失就在状态卡里显示一条"与当前 DSH �
 
 **不做的**：不上向量（仍守 D35）；不让工作区 section 重复一份说明（那份说明在全局 section）。
 
+## D55. 砍掉本地模型清理链路：只留会话管理 / 记忆 / 个性化（0.29.0）
+
+**背景**：用户指出插件的名字和卖点（删会话 + 清本地模型 KV 缓存）与主要工程量
+（个性化和记忆）不符；本地模型缓存的扫描与清理已有更完整的 `dsh-local-review-loop`
+（动态端口扫描、Ollama / llama.cpp 引擎、设置页清理、`local_cache_clean` 工具）。
+本包的清理默认 `ownership: adapter-exclusive`——只要探到引擎存在就直接 proceed，
+和对方插件的归属判定互不知道；那边正在跑本地模型验收时，这边删个会话或压缩成功
+就可能把它正在用的模型 unload 掉。自动触发（删除会话 / `compaction/end`）也不再值得：
+删会话、压缩上下文释放的是 DSH 的上下文，不是本地引擎的 KV cache；触发权该归真正
+管本地模型的插件。
+
+**决定（用户确认「就这样砍吧」）**：
+
+1. 删除两个清理工具 `lifecycle_cache_status` / `lifecycle_cache_clean`；模型可见工具
+   只剩三个 `lifecycle_memory_*`。
+2. 删除压缩成功钩子（`compaction/end`）、会话目录 watcher、删会话后的自动清理与
+   租约释放；删除插件页状态卡、清理结果浮层及其文案 / 样式 / `/status`、`/clean` 路由。
+3. 删除整条清理实现：`adapters/`、`cleaner.js`、`session-deleter.js`、`state.js`、
+   `overflow-guard.js`、`raw-trace.js`、`worklog.js`、`lib/core/engine-lease.js`、
+   `engine-probe.js`、`ownership.js`、`release-gate.js`、`vram-cleaner.js`、
+   `workspace-registry.js`、`orphan-scan.js`、`lib/core/index.js`，
+   以及 `docs/whalebone.md`、`docs/engine-ref-schema.md` 和对应的测试 / helpers。
+4. 保留：会话面板（移到回收站、护栏、宿主索引摘除、投影缓存清理、失效记录修复）、
+   个性化、记忆两层（注入 / 检索 / 提议 / 面板 / 预算）、D54 的说明与截断提示。
+5. `index.js` 不再导出旧清理库接口（`LifecycleCacheCleaner` / `DEFAULTS` / core barrel）。
+   `package.json` 去掉对应 exports / files / 脚本，版本升 0.29.0，描述与 locale 元数据更新。
+6. 旧配置 `ownership` / `engine` / `releaseOnDelete` / `releaseOnCompact` /
+   `compactDebounceMs` / `watchIntervalMs` / `watchSessions` 不再读取。
+
+**保留的边界**：数据路径不变（记忆 `<rootDir>/memory`、设定与回收站仍在
+`<rootDir>/lifecycle-cache/`），已有数据无需迁移。`WorkspaceMemoryStore` 等
+与整段文档有关的历史接口仍保留（未在本次清理范围内）。
+
+**还没做**：包名 / 仓库名 / 配置 id 仍是旧名（下一步定名）；未发版。
+
 ## T11. 非 macOS 尚未做过真机显存断言
 
 采样器补齐后，Windows/Linux 的解析逻辑有单元测试覆盖，但**没有在真机上验证过“删除会话 -> 显存真的掉下来”**。V2/V2b 在非 macOS 上 skip，这是目前唯一跑过真实下降断言的平台。

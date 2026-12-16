@@ -60,15 +60,20 @@ test('P4 locale 提供 meta.title 与 meta.description', () => {
   }
 });
 
-test('P5 files 覆盖分发所需的全部资源', () => {
-  for (const t of ['index.js', 'cordis.patch.yml', pkg.icon, 'locale/en.json', 'locale/zh.json', 'lib/core/release-gate.js']) {
+test('P5 files 覆盖分发所需的全部资源，且不再包含清理链路', () => {
+  for (const t of ['index.js', 'cordis.patch.yml', pkg.icon, 'locale/en.json', 'locale/zh.json', 'lib/host/runtime.js', 'lib/core/memory-store.js']) {
     assert.ok(covered(t), `files 未覆盖 ${t}`);
   }
+  for (const gone of ['cleaner.js', 'adapters/engine-http.js', 'lib/core/release-gate.js']) {
+    assert.equal(fs.existsSync(p(gone)), false, `已随 D55 删除的 ${gone} 不该复活`);
+  }
+  assert.equal((pkg.files ?? []).includes('cleaner.js'), false);
+  assert.equal((pkg.files ?? []).some((f) => String(f).startsWith('adapters')), false);
 });
 
-test('P6 index.js 导出 apply 且保留库接口', async () => {
+test('P6 index.js 只导出插件入口（清理库接口已移除）', async () => {
   const mod = await import(new URL(`file:///${p('index.js').replace(/\\/g, '/')}`).href);
   assert.equal(typeof mod.apply, 'function', 'apply 必须是函数');
-  assert.equal(typeof mod.LifecycleCacheCleaner, 'function');
-  assert.ok(mod.DEFAULTS);
+  assert.equal(mod.LifecycleCacheCleaner, undefined);
+  assert.equal(mod.DEFAULTS, undefined);
 });

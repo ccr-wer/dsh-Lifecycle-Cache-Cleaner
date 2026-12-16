@@ -122,30 +122,19 @@ test('C3 工厂返回的 apply/inject 不 import 任何 @deepseek-ai/* 运行时
   assert.equal(/from\s+['"]@deepseek-ai/.test(clientSource), false, '不允许 import 宿主 Client 包');
 });
 
-test('C4 apply 注册插件页配置区、会话面板与个性化面板，并注册中英文字典', () => {
+test('C4 apply 只注册三个侧栏面板，并注册中英文字典（状态卡与清理浮层已移除）', () => {
   const { mod } = loadBundle();
   const { ctx, slots, dictionaries } = makeClientCtx();
   mod.apply(ctx);
 
   const ids = slots.map((slot) => slot.options.id).sort();
   assert.deepEqual(ids, [
-    'lifecycle-cache-config',
     'lifecycle-cache-memory',
     'lifecycle-cache-profile',
     'lifecycle-cache-sessions',
-    'lifecycle-cache-toast',
   ]);
-
-  const card = slots.find((slot) => slot.options.id === 'lifecycle-cache-config');
-  assert.equal(card.options.name, 'plugins.bundle.config');
-  assert.equal(card.options.key, pkg.name);
-  assert.equal(card.options.locale, 'lifecycle-cache-cleaner');
-  assert.equal(typeof card.component, 'function');
-
-  // 清理结果提示挂在全局浮层，用户在哪个页面都能收到。
-  const toast = slots.find((slot) => slot.options.id === 'lifecycle-cache-toast');
-  assert.equal(toast.options.name, 'shell.overlay');
-  assert.equal(typeof toast.component, 'function');
+  assert.equal(slots.some((slot) => slot.options.name === 'plugins.bundle.config'), false, '插件页状态卡已随 D55 移除');
+  assert.equal(slots.some((slot) => slot.options.name === 'shell.overlay'), false, '清理结果浮层已随 D55 移除');
 
   for (const id of ['lifecycle-cache-sessions', 'lifecycle-cache-profile', 'lifecycle-cache-memory']) {
     const panel = slots.find((slot) => slot.options.id === id);
@@ -156,10 +145,6 @@ test('C4 apply 注册插件页配置区、会话面板与个性化面板，并�
 
   const dict = dictionaries.get('lifecycle-cache-cleaner');
   assert.ok(dict, '字典没注册');
-  assert.equal(dict.zh['card.title'], '生命周期缓存');
-  assert.equal(dict.en['card.title'], 'Lifecycle cache');
-  assert.equal(dict.zh['card.release'], '释放引擎');
-  assert.equal(dict.en['card.release'], 'Release engine');
   assert.equal(dict.zh['panel.delete'], '删除');
   assert.equal(dict.en['panel.delete'], 'Delete');
   assert.ok(dict.zh['panel.confirm'], '缺中文确认文案');
@@ -179,45 +164,11 @@ test('C4 apply 注册插件页配置区、会话面板与个性化面板，并�
   for (const gone of ['memory.docSave', 'memory.docLabel', 'memory.docPlaceholder', 'memory.archive', 'memory.archived']) {
     assert.equal(gone in dict.zh, false, `已移除的文案不该复活：${gone}`);
   }
-  // 清理提示的两种结局都要有文案：成功、以及“没部署所以没清”。
-  assert.ok(dict.zh['toast.released'], '缺清理成功文案');
-  assert.ok(dict.zh['toast.skipped'], '缺“没有本地部署”文案');
-  assert.ok(dict.zh['toast.failed'], '缺释放失败文案');
-  for (const key of ['skip_absent', 'skip_unknown', 'skip_no_lease', 'skip_foreign', 'no_destroy']) {
-    assert.ok(dict.zh[`gate.${key}`], `缺中文文案 gate.${key}`);
-    assert.ok(dict.en[`gate.${key}`], `缺英文文案 gate.${key}`);
+  // 清理相关的文案随 D55 一起删除，不能有残留的死 key。
+  for (const gone of ['card.title', 'card.release', 'card.released', 'gate.released', 'toast.released', 'toast.skipped', 'toast.failed']) {
+    assert.equal(gone in dict.zh, false, `已移除的清理文案不该复活：${gone}`);
+    assert.equal(gone in dict.en, false, `已移除的清理文案不该复活：${gone}`);
   }
-});
-
-test('C5 状态卡渲染出状态行与两个按钮；未拿到状态时释放按钮禁用', () => {
-  const { mod } = loadBundle();
-  const { ctx, slots } = makeClientCtx();
-  mod.apply(ctx);
-  const Card = slots.find((slot) => slot.options.name === 'plugins.bundle.config').component;
-
-  const tree = Card({ view: 'page', t: (key) => key });
-  const buttons = findAll(tree, (node) => node.type === 'button');
-  assert.equal(buttons.length, 2, '应有刷新与释放两个按钮');
-  const release = buttons.find((node) => node.props['data-lc-action'] === 'release');
-  assert.ok(release, '缺释放按钮');
-  assert.equal(release.props.disabled, true, '没有状态（或闸门未放行）时不许点');
-  // 注入的 t 返回 key 本身时，组件会退到本地字典（Node 里没有 document，落英文）。
-  assert.equal(release.children[0], 'Release engine');
-
-  const meta = findAll(tree, (node) => node.props['data-lc-meta'] === '1');
-  assert.equal(meta.length, 1);
-  assert.match(meta[0].children[0], /Loading/);
-});
-
-test('C6 状态卡 summary 视图只回一行文本，不渲染按钮', () => {
-  const { mod } = loadBundle();
-  const { ctx, slots } = makeClientCtx();
-  mod.apply(ctx);
-  const Card = slots.find((slot) => slot.options.name === 'plugins.bundle.config').component;
-
-  const tree = Card({ view: 'summary', t: (key) => key });
-  assert.equal(tree.type, 'span');
-  assert.equal(findAll(tree, (node) => node.type === 'button').length, 0);
 });
 
 test('C7 浏览器端 API 前缀与 Host 路由一致', () => {

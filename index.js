@@ -5,13 +5,15 @@
  * bundle 的 `package.json` 声明 `dsh.bundle.patch`，patch 里 insert 本包名，
  * 宿主据此加载本模块，期望导出 `apply(ctx, config)`。
  *
- * 实际能力（六个，全部可验证）：
- *   1. `lifecycle_cache_status` 工具 —— 引擎探测 + 闸门结论 + 记忆用量，只读
- *   2. `lifecycle_cache_clean` 工具 —— 经统一闸门释放引擎（需 confirm）
- *   3. system prompt 注入 —— 共享/工作区记忆 + 用户自己写的助手设定
- *   4. 插件页状态卡 —— 读状态、按按钮释放（仍走同一个 runtime）
- *   5. 侧栏「会话」面板 —— 列出会话、把选中的会话移到回收站（不 rm）
- *   6. 侧栏「个性化」面板 —— 称呼 / 名字 / 风格 / 指令 / 人设，只有用户能写
+ * 实际能力（全部可验证）：
+ *   1. 三个记忆工具 —— `lifecycle_memory_propose` / `remember` / `search`
+ *   2. system prompt 注入 —— 共享/工作区记忆 + 用户自己写的助手设定
+ *   3. 侧栏「会话」面板 —— 列出会话、把选中的会话移到回收站（不 rm）
+ *   4. 侧栏「个性化」面板 —— 称呼 / 名字 / 风格 / 指令 / 人设，只有用户能写
+ *   5. 侧栏「记忆」面板 —— 共享 + 各工作区条目、模型提议待确认
+ *
+ * 0.29.0 起不再管理本地模型 KV 缓存（D55）：引擎探测、清理闸门、租约、
+ * 压缩钩子、会话监听和对应 UI 全部移除；那部分由更完整的本地模型插件负责。
  *
  * 不 import 任何 `@deepseek-ai/*` 包：profile 里解析不到宿主包，
  * 一切通过注入的 ctx 与 config 访问。
@@ -19,17 +21,12 @@
 import os from 'node:os';
 import path from 'node:path';
 import { HostRuntime } from './lib/host/runtime.js';
-import { installCompactionHook } from './lib/host/compaction-hook.js';
 import {
-  createStatusTool,
-  createCleanTool,
   createProposeMemoryTool,
   createRememberMemoryTool,
   createSearchMemoryTool,
 } from './lib/host/tools.js';
-import { SessionWatcher } from './lib/host/session-watcher.js';
 import { registerWebApi } from './lib/host/web-api.js';
-import { createEngineAdapter } from './adapters/engine-http.js';
 
 /** 只要 tools 服务；systemPrompt / webServer 是可选的，用 ctx.inject 单独接。 */
 export const inject = ['tools'];
@@ -60,8 +57,6 @@ export function apply(ctx, config = {}) {
   const runtime = new HostRuntime({
     rootDir: resolveRootDir(config),
     workspaceId: config.workspaceId ?? process.cwd(),
-    adapter: createEngineAdapter(config),
-    ownership: config.ownership ?? 'adapter-exclusive',
     config,
   });
 
@@ -82,8 +77,6 @@ export function apply(ctx, config = {}) {
 
   const registerTools = () => {
     const disposers = [];
-    disposers.push(ctx.tools.register(createStatusTool(runtime)));
-    disposers.push(ctx.tools.register(createCleanTool(runtime)));
     disposers.push(ctx.tools.register(createProposeMemoryTool(runtime)));
     // 分级放开：工作区层可直接写，共享层在工具内部转成待确认提议。
     disposers.push(ctx.tools.register(createRememberMemoryTool(runtime)));
@@ -127,30 +120,8 @@ export function apply(ctx, config = {}) {
     };
   };
 
-  const startWatcher = () => {
-    if (config.watchSessions === false) return () => {};
-    const watcher = new SessionWatcher({
-      sessionsDir,
-      intervalMs: config.watchIntervalMs ?? 5000,
-      onRemoved: (removed) => runtime.handleSessionsRemoved(removed),
-      onError: (err) => runtime.diagnostics.push(`watcher: ${err?.message ?? err}`),
-    });
-    runtime.attachWatcher(watcher);
-    watcher.start();
-    return () => watcher.stop();
-  };
-
-  /**
-   * 上下文压缩之后也清一次：压缩换掉了整段上下文，旧 KV cache 不再有复用价值。
-   * 失败的压缩不清（上下文没变）。合并窗口见 compaction-hook.js。
-   */
-  const startCompactionHook = () => {
-    if (config.releaseOnCompact === false) return () => {};
-    return installCompactionHook(ctx, runtime, { debounceMs: config.compactDebounceMs ?? undefined });
-  };
-
   const boot = () => {
-    const disposers = [registerTools(), startWatcher(), startCompactionHook()];
+    const disposers = [registerTools()];
     return () => {
       for (const dispose of disposers.reverse()) {
         try {
@@ -358,7 +329,3 @@ export function apply(ctx, config = {}) {
     });
   }
 }
-
-/** 库接口保持不变：入口从 `cleaner.js` 迁到本文件后仍可从这里导入。 */
-export { LifecycleCacheCleaner, DEFAULTS } from './cleaner.js';
-export * from './lib/core/index.js';

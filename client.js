@@ -1,14 +1,17 @@
 /**
  * dsh-lifecycle-cache-cleaner —— Client 半边。
  *
- * 两块 UI，共用同一个 Host HTTP 面：
- *   1. 插件页状态卡（`plugins.bundle.config`）：引擎 / 闸门 / 记忆 + 释放按钮。
- *   2. 侧栏「会话」面板（`sidebar.footer.action`）：列出会话、把选中的会话移到回收站。
+ * 三个侧栏面板，共用同一个 Host HTTP 面：
+ *   1. 「会话」面板：列出会话、把选中的会话移到回收站。
+ *   2. 「个性化」面板：称呼 / 名字 / 风格 / 指令 / 人设，只有用户能写。
+ *   3. 「记忆」面板：共享 + 各工作区条目、模型提议待确认。
  *
  * 硬约束：
- *   - 闸门与删除判定都不在浏览器里：状态来自 Host 投影，删除只是一个 POST，
+ *   - 删除判定不在浏览器里：删除只是一个 POST，
  *     Host 侧 `lib/host/web-api.js` → `session-store.js` 负责路径收敛与移动。
  *   - 不 import 任何宿主 Client 包。React 走模块表，样式用 `--dsw-alias-*` 自己写。
+ *
+ * 0.29.0 起插件页状态卡与清理提示随本地模型清理链路一起移除（D55）。
  */
 window.__ModuleLoader__.load({
   id: 'dsh-lifecycle-cache-cleaner',
@@ -16,7 +19,6 @@ window.__ModuleLoader__.load({
     const React = require('react');
     const h = React.createElement;
 
-    const PACKAGE = 'dsh-lifecycle-cache-cleaner';
     const NS = 'lifecycle-cache-cleaner';
     // 与 Host 侧 lib/host/web-api.js 的 ROUTE_BASE 必须一致。
     const API = '/lifecycle-cache/api';
@@ -32,34 +34,6 @@ window.__ModuleLoader__.load({
     let refreshWorkspaces = () => {};
 
     const zh = {
-      'card.title': '生命周期缓存',
-      'card.loading': '读取中…',
-      'card.error': '读取失败：{message}',
-      'card.engine': '引擎 {state}',
-      'card.gate.allowed': '闸门放行',
-      'card.gate.denied': '闸门拒绝（{code}）',
-      'card.memory': '记忆 {shared}/{workspace}',
-      'card.release': '释放引擎',
-      'card.releasing': '释放中…',
-      'card.refresh': '刷新',
-      'card.released': '已释放。',
-      'card.notReleased': '未释放（{code}）：{reason}',
-      'card.blocked': '不可释放：{reason}',
-      'card.summary': '引擎 {state} · 闸门 {gate}',
-      'gate.skip_absent': '本机没有探测到本地引擎，按闸门规则不动它。',
-      'gate.skip_unknown': '探测失败或适配器没有实现 probeEngine，fail-closed，不清理。',
-      'gate.skip_no_lease': '有引擎但没有对应租约，无法证明归属，不清理。',
-      'gate.skip_foreign': '引擎归属对不上（foreign），不清理。',
-      'gate.confirm_required': '闸门已放行，但缺少 confirm=true，未执行释放。',
-      'gate.no_destroy': '适配器没有实现 destroyEngine()，无法释放。',
-      'gate.released': '引擎已释放。',
-      'gate.release_failed': '释放失败。',
-      'gate.request_failed': '请求宿主失败。',
-      'gate.internal_error': '宿主处理请求时出错。',
-      'gate.auth_unavailable': '宿主认证服务未就绪。',
-      'gate.unauthorized': '需要有效的 DSH 会话凭证。',
-      'gate.forbidden': '需要 owner 权限。',
-      'gate.not_found': '接口不存在（可能是 Host 侧未加载）。',
       'panel.button': '会话',
       'panel.title': '会话',
       'panel.heading': '会话（删除 = 移到回收站）',
@@ -105,18 +79,6 @@ window.__ModuleLoader__.load({
       'profile.style.default': '默认',
       'profile.style.concise': '简洁',
       'profile.style.detailed': '详细',
-      // 清理结果提示（成功 / 没部署所以没清 / 释放失败）
-      'toast.released': '已释放本地模型的 KV 缓存。',
-      'toast.releasedBy': '已释放本地模型的 KV 缓存（{trigger}）。',
-      'toast.skipped': '本机没有探测到本地模型部署，这次没有清理任何东西。',
-      'toast.skippedForeign': '有引擎但它不属于本插件，按归属规则不清理。',
-      'toast.skippedNoLease': '有引擎但没有对应租约，无法证明归属，不清理。',
-      'toast.failed': '释放失败：{reason}',
-      'toast.dismiss': '知道了',
-      'toast.trigger.manual': '你点的释放',
-      'toast.trigger.tool': '模型调用释放',
-      'toast.trigger.session-deleted': '删除会话触发',
-      'toast.trigger.compact': '上下文压缩触发',
       'memory.button': '记忆',
       'memory.title': '记忆（用户可编辑）',
       'memory.hint': '共享记忆所有工作区都能读到；工作区记忆只属于当前工作区。保存后会进入 system prompt。',
@@ -158,34 +120,6 @@ window.__ModuleLoader__.load({
     };
 
     const en = {
-      'card.title': 'Lifecycle cache',
-      'card.loading': 'Loading…',
-      'card.error': 'Read failed: {message}',
-      'card.engine': 'Engine {state}',
-      'card.gate.allowed': 'Gate open',
-      'card.gate.denied': 'Gate closed ({code})',
-      'card.memory': 'Memory {shared}/{workspace}',
-      'card.release': 'Release engine',
-      'card.releasing': 'Releasing…',
-      'card.refresh': 'Refresh',
-      'card.released': 'Released.',
-      'card.notReleased': 'Not released ({code}): {reason}',
-      'card.blocked': 'Cannot release: {reason}',
-      'card.summary': 'Engine {state} · gate {gate}',
-      'gate.skip_absent': 'No local engine was detected, so the gate leaves it alone.',
-      'gate.skip_unknown': 'The probe failed or the adapter has no probeEngine, so the gate fails closed.',
-      'gate.skip_no_lease': 'An engine exists but no lease proves ownership, so it is not cleaned.',
-      'gate.skip_foreign': 'The engine is not owned by this workspace (foreign).',
-      'gate.confirm_required': 'The gate allowed it, but confirm=true was missing.',
-      'gate.no_destroy': 'The adapter has no destroyEngine(), so nothing can be released.',
-      'gate.released': 'The engine was released.',
-      'gate.release_failed': 'The release failed.',
-      'gate.request_failed': 'The request to the Host failed.',
-      'gate.internal_error': 'The Host failed while handling the request.',
-      'gate.auth_unavailable': 'The Host authentication service is not ready.',
-      'gate.unauthorized': 'A valid DSH session credential is required.',
-      'gate.forbidden': 'Owner permission is required.',
-      'gate.not_found': 'The endpoint is missing (the Host side may not be loaded).',
       'panel.button': 'Sessions',
       'panel.title': 'Sessions',
       'panel.heading': 'Sessions (delete = move to trash)',
@@ -231,17 +165,6 @@ window.__ModuleLoader__.load({
       'profile.style.default': 'Default',
       'profile.style.concise': 'Concise',
       'profile.style.detailed': 'Detailed',
-      'toast.released': 'Released the local model KV cache.',
-      'toast.releasedBy': 'Released the local model KV cache ({trigger}).',
-      'toast.skipped': 'No local model deployment found, so nothing was cleaned.',
-      'toast.skippedForeign': 'An engine exists but it is not ours, so it was left alone.',
-      'toast.skippedNoLease': 'An engine exists but no matching lease proves ownership, so it was left alone.',
-      'toast.failed': 'Release failed: {reason}',
-      'toast.dismiss': 'Got it',
-      'toast.trigger.manual': 'you asked',
-      'toast.trigger.tool': 'model call',
-      'toast.trigger.session-deleted': 'session deleted',
-      'toast.trigger.compact': 'context compacted',
       'memory.button': 'Memory',
       'memory.title': 'Memory (you can edit)',
       'memory.hint': 'Shared memory is readable from every workspace; workspace memory belongs to this one. Saving puts it into the system prompt.',
@@ -283,11 +206,7 @@ window.__ModuleLoader__.load({
     };
 
     const CSS = [
-      '.lc-card{box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:12px 14px;',
-      'border:1px solid var(--dsw-alias-border-l2,#ddd);border-radius:8px;background:transparent}',
-      '.lc-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}',
       '.lc-title{font-weight:600;color:var(--dsw-alias-label-primary,#111)}',
-      '.lc-meta{flex:1 1 220px;min-width:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary,#666)}',
       '.lc-actions{display:flex;align-items:center;gap:6px;margin-left:auto}',
       '.lc-btn{box-sizing:border-box;height:26px;padding:0 10px;border:1px solid var(--dsw-alias-border-l2,#ddd);',
       'border-radius:6px;background:transparent;color:var(--dsw-alias-label-primary,#111);font-size:12px;cursor:pointer}',
@@ -374,17 +293,6 @@ window.__ModuleLoader__.load({
       '.lc-proposal{background:var(--dsw-alias-fill-l1,rgba(0,0,0,.03));border-radius:6px;padding:6px 8px;margin:4px 0}',
       '.lc-orphans{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;margin:6px 0;',
       'border:1px dashed var(--dsw-alias-state-warning-primary,#b7791f);border-radius:8px}',
-      // 清理结果提示：底部居中浮层，不占布局、不挡点击
-      '.lc-toastWrap{position:fixed;left:0;right:0;bottom:20px;z-index:1200;display:flex;',
-      'justify-content:center;pointer-events:none;padding:0 16px}',
-      '.lc-toast{pointer-events:auto;display:flex;align-items:center;gap:10px;box-sizing:border-box;',
-      'max-width:min(560px,92vw);padding:10px 12px;border-radius:10px;border:1px solid var(--dsw-alias-border-l2,#ddd);',
-      'background:var(--dsw-alias-bg-layer-2,#1b1b1f);box-shadow:0 10px 30px rgba(0,0,0,.35)}',
-      '.lc-toastText{font-size:13px;line-height:18px;color:var(--dsw-alias-label-primary,#111)}',
-      '.lc-toastClose{flex:0 0 auto;white-space:nowrap}',
-      '.lc-toast-success{border-color:var(--dsw-alias-state-success-primary,#2f855a)}',
-      '.lc-toast-warn{border-color:var(--dsw-alias-state-warning-primary,#b7791f)}',
-      '.lc-toast-error{border-color:var(--dsw-alias-state-error-primary,#c0392b)}',
       // 记忆检索框：输入框自增宽，命中提示跟在右边
       '.lc-search{display:flex;align-items:center;gap:8px;padding:6px 0 2px}',
       '.lc-search .lc-input{flex:1 1 auto}',
@@ -425,14 +333,6 @@ window.__ModuleLoader__.load({
         }
         return interpolate(dictionary[key] ?? en[key] ?? key, params);
       };
-    }
-
-    /** 把闸门/释放的 code 翻成人话；未知 code 用宿主给的中文原因兜底。 */
-    function codeText(t, code, hostReason) {
-      const key = `gate.${code ?? 'unknown'}`;
-      const text = t(key);
-      if (typeof text === 'string' && text !== key) return text;
-      return hostReason || code || 'unknown';
     }
 
     function messageOf(error) {
@@ -482,158 +382,13 @@ window.__ModuleLoader__.load({
       return payload.result;
     }
 
-    // ---------------------------------------------------------------- 状态卡
-
-    function StatusCard(props) {
-      const t = makeText(props);
-      const [snapshot, setSnapshot] = React.useState({ phase: 'loading' });
-      const [busy, setBusy] = React.useState(false);
-      const [outcome, setOutcome] = React.useState(null);
-      const alive = React.useRef(true);
-
-      React.useEffect(() => {
-        alive.current = true;
-        return () => {
-          alive.current = false;
-        };
-      }, []);
-
-      const load = React.useCallback(async () => {
-        try {
-          const status = await request('GET', '/status');
-          if (alive.current) setSnapshot({ phase: 'ready', status });
-        } catch (error) {
-          if (alive.current) setSnapshot({ phase: 'error', message: messageOf(error) });
-        }
-      }, []);
-
-      React.useEffect(() => {
-        void load();
-      }, [load]);
-
-      const release = React.useCallback(async () => {
-        setBusy(true);
-        setOutcome(null);
-        try {
-          const result = await request('POST', '/clean', { confirm: true });
-          if (alive.current) setOutcome(result);
-          await load();
-        } catch (error) {
-          if (alive.current) {
-            setOutcome({
-              released: false,
-              code: error.code && String(error.code).startsWith('http_') ? 'internal_error' : error.code,
-              reason: messageOf(error),
-            });
-          }
-        } finally {
-          if (alive.current) setBusy(false);
-        }
-      }, [load]);
-
-      // 摘要视图（官方卡的一行）只给不占空间的文本。
-      if (props && props.view === 'summary') {
-        const status = snapshot.phase === 'ready' ? snapshot.status : null;
-        return h(
-          'span',
-          null,
-          status
-            ? t('card.summary', {
-                state: status.engine?.state ?? 'unknown',
-                gate: status.gate?.proceed ? t('card.gate.allowed') : t('card.gate.denied', { code: status.gate?.code ?? '-' }),
-              })
-            : t('card.loading'),
-        );
-      }
-
-      const status = snapshot.phase === 'ready' ? snapshot.status : null;
-      const gate = status ? status.gate : null;
-      const canRelease = Boolean(gate && gate.proceed === true && !busy);
-      const blocked = status && !gate.proceed ? codeText(t, gate.code, gate.reason) : null;
-
-      const meta = [];
-      if (snapshot.phase === 'loading') {
-        meta.push(t('card.loading'));
-      } else if (snapshot.phase === 'error') {
-        meta.push(t('card.error', { message: snapshot.message }));
-      } else if (status) {
-        meta.push(t('card.engine', { state: status.engine?.state ?? 'unknown' }));
-        meta.push(
-          gate.proceed
-            ? t('card.gate.allowed')
-            : t('card.gate.denied', { code: gate.code ?? '-' }),
-        );
-        meta.push(
-          t('card.memory', {
-            shared: status.memory?.shared ?? 0,
-            workspace: status.memory?.workspace ?? 0,
-          }),
-        );
-      }
-
-      let outcomeText = null;
-      if (outcome) {
-        outcomeText = outcome.released
-          ? t('card.released')
-          : t('card.notReleased', {
-              code: outcome.code ?? 'unknown',
-              reason: codeText(t, outcome.code, outcome.reason),
-            });
-      }
-
-      return h(
-        'div',
-        { className: 'lc-card', 'data-plugin': PACKAGE },
-        h('style', null, CSS),
-        h(
-          'div',
-          { className: 'lc-head' },
-          h('span', { className: 'lc-title' }, t('card.title')),
-          h('span', { className: 'lc-meta', 'data-lc-meta': '1' }, meta.join(' · ')),
-          h(
-            'span',
-            { className: 'lc-actions' },
-            h(
-              'button',
-              {
-                type: 'button',
-                className: 'lc-btn',
-                onClick: () => {
-                  void load();
-                },
-                disabled: busy,
-                title: t('card.refresh'),
-              },
-              t('card.refresh'),
-            ),
-            h(
-              'button',
-              {
-                type: 'button',
-                className: 'lc-btn lc-primary',
-                onClick: () => {
-                  void release();
-                },
-                disabled: !canRelease,
-                title: blocked ?? t('card.release'),
-                'data-lc-action': 'release',
-              },
-              busy ? t('card.releasing') : t('card.release'),
-            ),
-          ),
-        ),
-        blocked ? h('p', { className: 'lc-hint', role: 'status' }, t('card.blocked', { reason: blocked })) : null,
-        outcomeText ? h('p', { className: 'lc-hint', role: 'status', 'data-lc-outcome': '1' }, outcomeText) : null,
-      );
-    }
-
     // ------------------------------------------------------------ 会话面板
 
     /**
      * 侧栏入口 + 会话列表弹层。
      *
-     * 删除是“移动”而不是删：Host 把目录 rename 到回收站目录，并立刻走一次
-     * 租约释放 + 闸门。最近有写入的会话在两侧都会显示为不可删（Host 也会拒）。
+     * 删除是“移动”而不是删：Host 把目录 rename 到回收站目录。
+     * 最近有写入的会话在两侧都会显示为不可删（Host 也会拒）。
      */
     function SessionPanel(props) {
       const t = makeText(props);
@@ -1594,95 +1349,6 @@ window.__ModuleLoader__.load({
       );
     }
 
-    // ------------------------------------------------------------ 清理结果提示
-
-    /**
-     * 全局清理提示：挂在 `shell.overlay`（root scope 的 list slot），所以不管用户
-     * 停在哪一页，钩子触发的清理结果都能弹出来。
-     *
-     * 数据来源是 `GET /status` 的 `lastRelease.seq`：只有真正尝试过的清理才会让
-     * seq 递增。首轮只对齐 seq、不弹旧的，避免插件重载后补弹一条历史结果。
-     */
-    function ReleaseToast(props) {
-      const t = makeText(props);
-      const [toast, setToast] = React.useState(null);
-      const lastSeq = React.useRef(null);
-      const timer = React.useRef(null);
-      // t 每次渲染都是新函数，放进 deps 会把轮询反复重建；用 ref 取最新值。
-      const textRef = React.useRef(t);
-      textRef.current = t;
-
-      React.useEffect(() => {
-        let alive = true;
-        const clearTimer = () => {
-          if (timer.current) {
-            clearTimeout(timer.current);
-            timer.current = null;
-          }
-        };
-        const show = (next) => {
-          clearTimer();
-          setToast(next);
-          timer.current = setTimeout(() => {
-            if (alive) setToast(null);
-            timer.current = null;
-          }, 6000);
-        };
-        const describe = (release) => {
-          const tr = textRef.current;
-          const trigger = release.trigger ? tr(`toast.trigger.${release.trigger}`) : '';
-          if (release.released) {
-            return { tone: 'success', text: trigger ? tr('toast.releasedBy', { trigger }) : tr('toast.released') };
-          }
-          if (release.code === 'skip_foreign') return { tone: 'warn', text: tr('toast.skippedForeign') };
-          if (release.code === 'skip_no_lease') return { tone: 'warn', text: tr('toast.skippedNoLease') };
-          if (release.code === 'skip_absent' || release.code === 'skip_unknown' || release.code === 'no_destroy') {
-            return { tone: 'warn', text: tr('toast.skipped') };
-          }
-          return { tone: 'error', text: tr('toast.failed', { reason: release.reason || release.code || '?' }) };
-        };
-        const poll = async () => {
-          try {
-            const status = await request('GET', '/status');
-            const release = status?.lastRelease;
-            if (!alive || !release || typeof release.seq !== 'number') return;
-            if (lastSeq.current === null) {
-              lastSeq.current = release.seq;
-              return;
-            }
-            if (release.seq === lastSeq.current) return;
-            lastSeq.current = release.seq;
-            show(describe(release));
-          } catch {
-            /* 宿主没接上就安静地不提示，不打扰用户 */
-          }
-        };
-        void poll();
-        const id = setInterval(poll, 5000);
-        return () => {
-          alive = false;
-          clearInterval(id);
-          clearTimer();
-        };
-      }, []);
-
-      if (!toast) return null;
-      return h(
-        'div',
-        { className: 'lc-toastWrap', 'data-lc-toast': toast.tone },
-        h(
-          'div',
-          { className: `lc-toast lc-toast-${toast.tone}`, role: 'status', 'aria-live': 'polite' },
-          h('span', { className: 'lc-toastText' }, toast.text),
-          h(
-            'button',
-            { type: 'button', className: 'lc-btn lc-toastClose', onClick: () => setToast(null) },
-            textRef.current('toast.dismiss'),
-          ),
-        ),
-      );
-    }
-
     // ------------------------------------------------------------ 插件接线
 
     function apply(ctx) {
@@ -1714,34 +1380,6 @@ window.__ModuleLoader__.load({
       }
 
       if (!ctx.slots || typeof ctx.slots.inject !== 'function') return;
-
-      // 全局浮层：钩子触发的清理结果弹一条提示（成功 / 没部署没清 / 释放失败）。
-      // `shell.overlay` 是 root scope 的 list slot，不阻塞页面交互，也不依赖用户停在哪一页。
-      ctx.slots.inject('shell.overlay', () =>
-        ctx.slots.register(
-          {
-            name: 'shell.overlay',
-            id: 'lifecycle-cache-toast',
-            order: 60,
-            locale: NS,
-          },
-          ReleaseToast,
-        ),
-      );
-
-      // 插件页的“本包配置”区（key = 包名）。这个 slot 只以 `view: 'page'` 渲染。
-      ctx.slots.inject('plugins.bundle.config', () =>
-        ctx.slots.register(
-          {
-            name: 'plugins.bundle.config',
-            id: 'lifecycle-cache-config',
-            key: PACKAGE,
-            order: 10,
-            locale: NS,
-          },
-          StatusCard,
-        ),
-      );
 
       // 侧栏页脚：两个入口。位置与设置项同区，宽度由宿主给（props.wide）。
       ctx.slots.inject('sidebar.footer.action', () =>

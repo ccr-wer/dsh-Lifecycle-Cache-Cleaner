@@ -1,16 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 
-import { registerWebApi, publicStatus, ROUTE_BASE } from '../lib/host/web-api.js';
-import { HostRuntime } from '../lib/host/runtime.js';
+import { registerWebApi, ROUTE_BASE } from '../lib/host/web-api.js';
+import * as webApi from '../lib/host/web-api.js';
 
-// U 系列：插件页 UI 的 HTTP 面。测的是“认证 → 路由 → runtime”这条链路，
-// 以及它没有把闸门搬到浏览器里（clean 仍然只调 runtime.clean）。
+// U 系列：插件 HTTP 面的通用传输层。
+// 本地模型清理接口（/status、/clean、publicStatus）已随 D55 移除，
+// 这里只覆盖：注册、认证、路由与错误收敛。
 
-function makeReq({ method = 'GET', url = `${ROUTE_BASE}/status`, body = '' } = {}) {
+function makeReq({ method = 'GET', url = `${ROUTE_BASE}/memory`, body = '' } = {}) {
   const chunks = body === '' ? [] : [Buffer.from(body, 'utf8')];
   return {
     method,
@@ -64,32 +62,29 @@ async function call(route, req) {
   return res;
 }
 
-const statusFixture = {
-  rootDir: 'C:\\secret\\.dsh',
-  workspaceId: 'C:\\secret\\ws',
-  engine: { state: 'owned_idle', code: null, models: ['m'], ownership: 'adapter-exclusive' },
-  gate: { proceed: true, code: 'allow' },
-  memory: { shared: 2, workspace: 1, truncated: 0, workspaceDocBytes: 10 },
-  sessionWatcher: { tracked: 3, scans: 4, running: true },
-  recentDeletions: [{ at: 1, sessions: ['a'], released: true, code: 'released' }],
-  diagnostics: ['x'],
-};
-
-function fakeRuntime({ status = statusFixture, clean = { released: true, code: 'released' } } = {}) {
-  const calls = { status: 0, clean: [] };
-  return {
-    calls,
-    runtime: {
-      async status() {
-        calls.status++;
-        return status;
-      },
-      async clean(options) {
-        calls.clean.push(options);
-        return clean;
+function fakeRuntime() {
+  const calls = { memoryPanel: 0, addUserEntry: 0 };
+  const runtime = {
+    diagnostics: [],
+    memoryPanel() {
+      calls.memoryPanel += 1;
+      return {
+        workspaceId: null,
+        shared: { entries: [], pending: [] },
+        workspaces: [],
+        pendingCount: 0,
+        budget: { sharedBytes: 1024, workspaceBytes: 2048 },
+        injection: null,
+      };
+    },
+    memory: {
+      addUserEntry() {
+        calls.addUserEntry += 1;
+        return { ok: true, code: 'inserted' };
       },
     },
   };
+  return { runtime, calls };
 }
 
 test('U1 注册一条 prefix 路由，路径固定，卸载后消失', () => {
@@ -105,8 +100,8 @@ test('U1 注册一条 prefix 路由，路径固定，卸载后消失', () => {
   assert.equal(routes.length, 0);
 });
 
-test('U2 owner 读 /status 拿到投影后的状态，且不含本机路径', async () => {
-  const { runtime } = fakeRuntime();
+test('U2 owner 读 /memory 走 runtime.memoryPanel，响应是 JSON 且禁缓存', async () => {
+  const { runtime, calls } = fakeRuntime();
   const { routes } = captureRoute({ runtime, connection: ownerConnection() });
   const res = await call(routes[0], makeReq());
 
@@ -115,11 +110,8 @@ test('U2 owner 读 /status 拿到投影后的状态，且不含本机路径', as
   assert.equal(res.headers['cache-control'], 'no-store');
   const body = res.json();
   assert.equal(body.ok, true);
-  assert.equal(body.result.engine.state, 'owned_idle');
-  assert.equal(body.result.gate.proceed, true);
-  assert.equal(body.result.memory.shared, 2);
-  assert.equal(body.result.sessionWatcher.tracked, 3);
-  assert.equal(JSON.stringify(body).includes('secret'), false, '不许把本机路径发给浏览器');
+  assert.equal(body.result.budget.sharedBytes, 1024);
+  assert.equal(calls.memoryPanel, 1);
 });
 
 test('U3 认证被拒时不触碰 runtime', async () => {
@@ -132,8 +124,7 @@ test('U3 认证被拒时不触碰 runtime', async () => {
 
   assert.equal(res.statusCode, 403);
   assert.equal(res.json().code, 'forbidden');
-  assert.equal(calls.status, 0);
-  assert.equal(calls.clean.length, 0);
+  assert.equal(calls.memoryPanel, 0);
 });
 
 test('U4 非 owner Peer 一律 403', async () => {
@@ -146,7 +137,7 @@ test('U4 非 owner Peer 一律 403', async () => {
 
   assert.equal(res.statusCode, 403);
   assert.equal(res.json().code, 'forbidden');
-  assert.equal(calls.status, 0);
+  assert.equal(calls.memoryPanel, 0);
 });
 
 test('U5 没有 connection 服务时 fail-closed（503），不放行任何请求', async () => {
@@ -156,75 +147,55 @@ test('U5 没有 connection 服务时 fail-closed（503），不放行任何请�
 
   assert.equal(res.statusCode, 503);
   assert.equal(res.json().code, 'auth_unavailable');
-  assert.equal(calls.status, 0);
+  assert.equal(calls.memoryPanel, 0);
 });
 
-test('U6 POST /clean 把 confirm 原样交给 runtime.clean', async () => {
+test('U6 清理接口已移除：/status 与 /clean 都是 404，publicStatus 不再导出', async () => {
   const { runtime, calls } = fakeRuntime();
   const { routes } = captureRoute({ runtime, connection: ownerConnection() });
 
-  const confirmed = await call(
-    routes[0],
-    makeReq({ method: 'POST', url: `${ROUTE_BASE}/clean`, body: JSON.stringify({ confirm: true }) }),
-  );
-  assert.equal(confirmed.statusCode, 200);
-  assert.equal(confirmed.json().result.released, true);
-
-  const bare = await call(routes[0], makeReq({ method: 'POST', url: `${ROUTE_BASE}/clean` }));
-  assert.equal(bare.statusCode, 200);
-
-  // trigger 让 UI 说明“是谁触发的清理”，不影响是否为一次真正的尝试。
-  assert.deepEqual(calls.clean, [{ confirm: true, trigger: 'manual' }, { confirm: false, trigger: 'manual' }]);
-});
-
-test('U7 闸门拒绝时 UI 也能读到原因（clean 结果原样返回）', async () => {
-  const { runtime } = fakeRuntime({
-    status: { ...statusFixture, engine: { ...statusFixture.engine, state: 'absent' }, gate: { proceed: false, code: 'skip_absent' } },
-    clean: { released: false, code: 'skip_absent', probeState: 'absent', reason: '本机没有探测到本地引擎' },
-  });
-  const { routes } = captureRoute({ runtime, connection: ownerConnection() });
-
-  const status = await call(routes[0], makeReq());
-  assert.equal(status.json().result.gate.proceed, false);
-  assert.equal(status.json().result.gate.code, 'skip_absent');
-  assert.ok(status.json().result.gate.reason);
+  const status = await call(routes[0], makeReq({ url: `${ROUTE_BASE}/status` }));
+  assert.equal(status.statusCode, 404);
 
   const clean = await call(
     routes[0],
     makeReq({ method: 'POST', url: `${ROUTE_BASE}/clean`, body: JSON.stringify({ confirm: true }) }),
   );
-  assert.equal(clean.json().result.released, false);
-  assert.equal(clean.json().result.code, 'skip_absent');
+  assert.equal(clean.statusCode, 404);
+
+  assert.equal('publicStatus' in webApi, false);
+  assert.equal(calls.memoryPanel, 0);
 });
 
-test('U8 非法 JSON / 非法路径 / 非法方法都被挡住', async () => {
+test('U7 非法 JSON / 非法路径 / 非法方法都被挡住', async () => {
   const { runtime, calls } = fakeRuntime();
   const { routes } = captureRoute({ runtime, connection: ownerConnection() });
 
   const badBody = await call(
     routes[0],
-    makeReq({ method: 'POST', url: `${ROUTE_BASE}/clean`, body: '{oops' }),
+    makeReq({ method: 'POST', url: `${ROUTE_BASE}/memory/entry`, body: '{oops' }),
   );
   assert.equal(badBody.statusCode, 400);
   assert.equal(badBody.json().code, 'bad_request');
-  assert.equal(calls.clean.length, 0);
+  assert.equal(calls.addUserEntry, 0);
 
   const notArray = await call(
     routes[0],
-    makeReq({ method: 'POST', url: `${ROUTE_BASE}/clean`, body: '[1,2]' }),
+    makeReq({ method: 'POST', url: `${ROUTE_BASE}/memory/entry`, body: '[1,2]' }),
   );
   assert.equal(notArray.statusCode, 400);
+  assert.equal(calls.addUserEntry, 0);
 
   const unknown = await call(routes[0], makeReq({ url: `${ROUTE_BASE}/nope` }));
   assert.equal(unknown.statusCode, 404);
 
-  const wrongMethod = await call(routes[0], makeReq({ method: 'GET', url: `${ROUTE_BASE}/clean` }));
+  const wrongMethod = await call(routes[0], makeReq({ method: 'GET', url: `${ROUTE_BASE}/memory/entry` }));
   assert.equal(wrongMethod.statusCode, 404);
 });
 
-test('U9 runtime 抛错时回 500，不让宿主路由抛', async () => {
+test('U8 runtime 抛错时回 500，不让宿主路由抛', async () => {
   const { runtime } = fakeRuntime();
-  runtime.status = async () => {
+  runtime.memoryPanel = () => {
     throw new Error('boom');
   };
   const { routes } = captureRoute({ runtime, connection: ownerConnection() });
@@ -234,44 +205,7 @@ test('U9 runtime 抛错时回 500，不让宿主路由抛', async () => {
   assert.equal(res.json().code, 'internal_error');
 });
 
-test('U10 publicStatus 只留 UI 需要的字段', () => {
-  const projected = publicStatus(statusFixture);
-  assert.deepEqual(Object.keys(projected).sort(), [
-    'engine',
-    'gate',
-    'lastRelease',
-    'memory',
-    'recentDeletions',
-    'sessionWatcher',
-  ]);
-  assert.equal(projected.recentDeletions.length, 1);
-  assert.equal(projected.recentDeletions[0].sessions, 1);
-  assert.equal('diagnostics' in projected, false);
-  assert.equal('rootDir' in projected, false);
-  // 提示靠 lastRelease 的 seq 变化触发：没有就返回 null，不要伪造一条。
-  assert.equal(projected.lastRelease, null);
-});
-
-test('U11 接真实 HostRuntime：absent 引擎时 status 的闸门为拒绝且按钮不会放行', async () => {
-  const runtime = new HostRuntime({
-    rootDir: fs.mkdtempSync(path.join(os.tmpdir(), 'lc-web-')),
-    adapter: { probeEngine: async () => ({ installed: false, models: [], slots: [] }) },
-  });
-  const { routes } = captureRoute({ runtime, connection: ownerConnection() });
-
-  const status = await call(routes[0], makeReq());
-  assert.equal(status.json().result.engine.state, 'absent');
-  assert.equal(status.json().result.gate.proceed, false);
-
-  const clean = await call(
-    routes[0],
-    makeReq({ method: 'POST', url: `${ROUTE_BASE}/clean`, body: JSON.stringify({ confirm: true }) }),
-  );
-  assert.equal(clean.json().result.released, false);
-  assert.equal(clean.json().result.code, 'skip_absent');
-});
-
-test('U12 webServer 缺 register 时不注册也不抛', () => {
+test('U9 webServer 缺 register 时不注册也不抛', () => {
   const dispose = registerWebApi({ runtime: fakeRuntime().runtime, webServer: {}, connection: ownerConnection() });
   assert.equal(typeof dispose, 'function');
   assert.doesNotThrow(() => dispose());
