@@ -99,7 +99,9 @@ window.__ModuleLoader__.load({
       'memory.author.promoted': '自动升级',
       'memory.conflict': '与另一条冲突',
       'memory.updated': '更新于 {time}',
-      'memory.budget': '注入预算：共享 {shared}B / 工作区 {workspace}B',
+      'memory.budget': '注入预算：共享 {shared} / 工作区 {workspace}（0 表示不限）',
+      'memory.budgetBytes': '{n} B',
+      'memory.budgetUnlimited': '不限',
       'memory.injection': '上次注入：共享 {shared}/{sharedTotal} 条 · 工作区 {workspace}/{workspaceTotal} 条',
       'memory.injectionDropped': '有 {n} 条因预算被挤掉',
       'memory.injectionRanked': '已按当前问题排序',
@@ -113,10 +115,15 @@ window.__ModuleLoader__.load({
       'memory.reject': '拒绝',
       'memory.accepted': '已接受，写进记忆。',
       'memory.rejected': '已拒绝，未写入。',
+      'memory.proposal.edit': '模型建议改写',
+      'memory.proposal.forget': '模型建议忘掉',
+      'memory.proposal.accepted': '已按建议处理。',
       'memory.reason': '理由：{reason}',
       'memory.group_entries': '{n} 条',
       'memory.pending': '{n} 条待确认',
       'memory.current': '当前',
+      'memory.embedding': '向量检索：{model}',
+      'memory.embedding.off': '向量检索：未配置',
     };
 
     const en = {
@@ -185,7 +192,9 @@ window.__ModuleLoader__.load({
       'memory.author.promoted': 'Promoted',
       'memory.conflict': 'Conflicts with another entry',
       'memory.updated': 'Updated {time}',
-      'memory.budget': 'Prompt budget: shared {shared}B / workspace {workspace}B',
+      'memory.budget': 'Prompt budget: shared {shared} / workspace {workspace} (0 means unlimited)',
+      'memory.budgetBytes': '{n} B',
+      'memory.budgetUnlimited': 'unlimited',
       'memory.injection': 'Last injection: shared {shared}/{sharedTotal} · workspace {workspace}/{workspaceTotal}',
       'memory.injectionDropped': '{n} entries dropped for budget',
       'memory.injectionRanked': 'ranked by the current question',
@@ -199,10 +208,15 @@ window.__ModuleLoader__.load({
       'memory.reject': 'Reject',
       'memory.accepted': 'Accepted and stored.',
       'memory.rejected': 'Rejected, nothing stored.',
+      'memory.proposal.edit': 'Model proposes an edit',
+      'memory.proposal.forget': 'Model proposes forgetting',
+      'memory.proposal.accepted': 'Applied the proposal.',
       'memory.reason': 'Why: {reason}',
       'memory.group_entries': '{n} entries',
       'memory.pending': '{n} pending',
       'memory.current': 'Current',
+      'memory.embedding': 'Embeddings: {model}',
+      'memory.embedding.off': 'Embeddings: off',
     };
 
     const CSS = [
@@ -354,6 +368,12 @@ window.__ModuleLoader__.load({
       } catch {
         return String(time);
       }
+    }
+
+    /** 预算显示：Infinity / null = 不限，其余按字节。 */
+    function budgetLabel(t, value) {
+      if (value === Infinity || value == null || !Number.isFinite(Number(value))) return t('memory.budgetUnlimited');
+      return t('memory.budgetBytes', { n: value });
     }
 
     /** 同源请求；非 2xx 或 `ok:false` 都抛错，交给 UI 显示。 */
@@ -1056,7 +1076,7 @@ window.__ModuleLoader__.load({
       const acceptProposal = (item) =>
         act(async () => {
           await request('POST', '/memory/pending/accept', { id: item.id });
-        }, t('memory.accepted'));
+        }, (item.kind === 'edit' || item.kind === 'forget') ? t('memory.proposal.accepted') : t('memory.accepted'));
 
       const rejectProposal = (item) =>
         act(async () => {
@@ -1072,6 +1092,7 @@ window.__ModuleLoader__.load({
       const entryRow = (entry, owner = null) => {
         const pending = pendingId === entry.id;
         const meta = [
+          `[${String(entry.id ?? '').slice(0, 8)}]`,
           authorLabel(entry.author),
           t('memory.updated', { time: formatTime(entry.updatedAt) }),
           entry.conflict ? t('memory.conflict') : null,
@@ -1117,8 +1138,9 @@ window.__ModuleLoader__.load({
       };
 
       const proposalRow = (item) => {
+        const kind = item.kind ?? 'add';
         const meta = [
-          item.scope === 'shared' ? t('memory.tab.shared') : t('memory.tab.workspace'),
+          kind === 'edit' ? t('memory.proposal.edit') : kind === 'forget' ? t('memory.proposal.forget') : (item.scope === 'shared' ? t('memory.tab.shared') : t('memory.tab.workspace')),
           item.reason ? t('memory.reason', { reason: item.reason }) : null,
         ]
           .filter(Boolean)
@@ -1129,7 +1151,7 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'lc-rowMain' },
-            h('div', { className: 'lc-entryText' }, item.text),
+          h('div', { className: 'lc-entryText' }, `${kind === 'forget' ? `[${String(item.targetId ?? '').slice(0, 8)}] ` : ''}${item.text}`),
             h('div', { className: 'lc-entryMeta' }, meta),
           ),
           h(
@@ -1304,7 +1326,16 @@ window.__ModuleLoader__.load({
                     : null,
                 ),
                 data
-                  ? h('p', { className: 'lc-formHint' }, t('memory.budget', { shared: data.budget?.sharedBytes ?? 0, workspace: data.budget?.workspaceBytes ?? 0 }))
+                  ? h('p', { className: 'lc-formHint' }, t('memory.budget', { shared: budgetLabel(t, data.budget?.sharedBytes), workspace: budgetLabel(t, data.budget?.workspaceBytes) }))
+                  : null,
+                data?.embedding
+                  ? h(
+                      'p',
+                      { className: 'lc-formHint', 'data-lc-embedding': '1' },
+                      data.embedding.enabled
+                        ? t('memory.embedding', { model: `${data.embedding.kind}:${data.embedding.model}` })
+                        : t('memory.embedding.off'),
+                    )
                   : null,
                 // 上一次真实注入的情况：被预算挤掉几条，让“记了但没生效”可见。
                 data?.injection

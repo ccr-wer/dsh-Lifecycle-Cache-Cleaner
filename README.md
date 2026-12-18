@@ -45,9 +45,11 @@ Plugins → Add plugin → 选本目录
 | 记忆面板 | 侧栏底部 → **记忆** | 共享 + 每个工作区一组，模型提议、你点头才落库 |
 | `lifecycle_memory_propose` | 模型调用 | 写入提议：只进「待确认」队列，你接受才落库 |
 | `lifecycle_memory_remember` | 模型调用 | **工作区层可直接写，无字数限制**；共享层自动转成待确认提议（同样无字数限制） |
-| `lifecycle_memory_search` | 模型调用 | 按关键词检索已落库的记忆（无向量）；默认只查共享层 + 当前工作区 |
+| `lifecycle_memory_search` | 模型调用 | 搜索记忆：字面打分永远可用，配了 embedding 源才加语义相似度；默认查共享层 + 当前工作区 |
+| `lifecycle_memory_edit` | 模型调用 | 按注入里的 `[短id]` 改写一条记忆；新版本 `supersedes` 旧的（旧版本留档）；共享层转待确认提议 |
+| `lifecycle_memory_forget` | 模型调用 | 按 `[短id]` 忘掉一条：只打标记、留审计痕迹，不再注入和检索；共享层转待确认 |
 | 记忆检索 | 自动 | 注入时按当前问题排序；预算挤掉的条数在面板里可见，并被提示去搜 |
-| 记忆注入 | 自动 | 共享层进全局 prompt，工作区层按会话 cwd 注入；始终附带记忆工具的使用说明（何时写、何时搜、scope 怎么选） |
+| 记忆注入 | 自动 | 共享层进全局 prompt，工作区层按会话 cwd 注入；条目带 `[短id]` 让模型能直接改写 / 忘掉；始终附带使用说明 |
 
 ## 界面
 
@@ -143,10 +145,34 @@ Plugins → Add plugin → 选本目录
     sessionsDir: ...                  # 不填 = <rootDir>/sessions
     workspaceId: ...                  # 可选的兜底工作区（拿不到具体工作区时用）
     sessionDeleteMinIdleMs: 120000    # 最近 2 分钟有写入就拒绝删除；0 = 关掉
+    promptBytes: 0                    # 0 = 关掉注入预算（全量注入，由模型动态整理）；不填 = 共享 1KB / 工作区 2KB
+    promptBudget:                     # 也可用这个精确指定（优先于 promptBytes）
+      sharedBytes: 1024
+      workspaceBytes: 2048
+    embedding:                        # 可选：向量检索增强（D57）；没配就纯字面检索
+      model: nomic-embed-text         # 必填；只填这一项则按下面 ollama 默认地址
+      kind: ollama                    # ollama（默认）| openai（OpenAI 兼容 /v1/embeddings）
+      baseUrl: http://127.0.0.1:11434
+      # apiKey: sk-...                 # openai 时用
+      # timeoutMs: 5000
 ```
 
 0.29.0 起不再读取 `ownership` / `engine` / `releaseOnDelete` / `releaseOnCompact` /
 `compactDebounceMs` / `watchIntervalMs` / `watchSessions`——旧配置里留着也不生效。
+
+### 向量检索与动态编辑（0.30.0）
+
+- **可选，不强依赖**：`config.embedding` 不配就是纯字面检索（字符 bigram + 精确子串），
+  和以前完全一样；配了才会调 embedding 源。调用失败 / 超时 → 静默退回字面，不报错。
+- **两个源**：`ollama`（默认，`POST /api/embed` 批量，失败退回旧版 `/api/embeddings`）；
+  `openai`（兼容 `POST /v1/embeddings`）。
+- **只用来排序 / 召回**：字面匹配永远保留，语义只补“换说法”的命中；写入去重还是字面规则，
+  不依赖 embedding。向量缓存落 `<rootDir>/memory/embeddings.json`，带 `kind:model` 指纹，
+  换模型整批作废重算。
+- **条数不再等于预算浪费**：注入的每条记忆开头带 `[短id]`（如 `[83ee25fc]`），
+  模型可直接 `lifecycle_memory_edit` 改写过时条目（旧版本留档）、`lifecycle_memory_forget`
+  忘掉无用条目（只打标记、留审计痕迹），共享层仍需你在面板点头。
+  `promptBytes: 0` 可关掉截断让全部条目进 prompt——配合动态编辑，不需要预算挤掉。
 
 ## HTTP 接口
 
@@ -177,6 +203,7 @@ Plugins → Add plugin → 选本目录
 | 用户设定 | `<rootDir>/lifecycle-cache/profile.json` |
 | 记忆条目 | `<rootDir>/memory/typed.json` |
 | 待确认提议 | `<rootDir>/memory/pending.json` |
+| 向量缓存 | `<rootDir>/memory/embeddings.json`（带 `kind:model` 指纹，换模型整批作废） |
 | 工作区文档 | `<rootDir>/memory/workspaces/<key>.md` |
 | 文档归档 | `<rootDir>/memory/.archive/` |
 | 删除的会话 | `<rootDir>/lifecycle-cache/trash/` |
@@ -188,14 +215,16 @@ Plugins → Add plugin → 选本目录
 - 写入前去重（相似度 0.9）：完全相同只刷新时间；高相似则新条目 `supersedes` 旧的，
   旧条目不删；骨架相同但数字全不同则互标 `conflict`，等你裁决；
 - 同一事实在 ≥2 个工作区被独立确认后，自动复制一份到共享层；
-- 注入预算：共享 1KB / 工作区 2KB，超出截断并计数（不静默丢）。
+- 注入预算：默认共享 1KB / 工作区 2KB，超出截断并计数（不静默丢）；
+  `promptBytes: 0` 可关掉（全量注入，配合下面的动态编辑）。
 
 **注入按会话走**：共享层进全局 prompt section；工作区层按**会话自己的 cwd** 给每个 agent
 注册一段 scoped section，所以 A 项目的条目不会出现在 B 项目的对话里。
 
 **注入顺序按当前问题排**：插件记住该工作区最近一条用户消息，
-用字符二元组覆盖度给条目打分——被这条消息问到的地方多的排前面，完全无关的按时间兜底。
-**没有向量检索、没有 embedding 依赖**。条目多到预算放不下时，面板会显示丢弃了几条，
+用字符二元组覆盖度给条目打分——被这条消息问到的地方多的排前面，完全无关的按时间兜底；
+配了 `embedding` 源时额外用向量相似度补“换说法”的命中（失败静默退回字面）。
+条目多到预算放不下时，面板会显示丢弃了几条，
 注入文本里也会写明「另有 N 条超出预算未注入，可用 `lifecycle_memory_search` 按关键词检索」。
 模型侧的固定使用说明（`MEMORY_GUIDANCE`，D54）每轮都会注入，零条记忆时也在。
 
@@ -203,16 +232,17 @@ Plugins → Add plugin → 选本目录
 
 | 路径 | 职责 |
 |---|---|
-| `index.js` | 插件入口：注册三个记忆工具、记忆注入、会话/个性化/记忆面板的 HTTP 面 |
+| `index.js` | 插件入口：注册五个记忆工具、记忆注入、会话/个性化/记忆面板的 HTTP 面 |
 | `client.js` | Client 半边：三个侧栏面板（React + 主题变量，无宿主 Client 包） |
 | `cordis.patch.yml` | 组合包 patch：插入一行插件条目 |
 | `lib/host/runtime.js` | 运行时：记忆文本与面板数据，个性化 / 提议存储 |
-| `lib/host/tools.js` | 三个记忆工具定义与文本渲染 |
+| `lib/host/tools.js` | 五个记忆工具定义与文本渲染 |
 | `lib/host/web-api.js` | UI 的 HTTP 面：认证 → 路由 |
 | `lib/host/session-store.js` | 会话清单与「移到回收站」：uuid 收敛、空闲窗口、占用检测、标题读取 |
 | `lib/host/profile-store.js` | 用户设定：校验、原子写、渲染 prompt 片段 |
 | `lib/host/proposal-store.js` | 模型提议队列：去重、上限、接受/拒绝 |
 | `lib/core/memory-store.js` | 记忆条目：归属裁决 / 消重 / 升级 / 注入预算 / 检索 |
+| `lib/core/embeddings.js` | 可选向量检索：embedding 源适配 / 缓存 / 余弦相似（D57） |
 | `lib/core/workspace-memory.js` | 工作区整段文档存储（不注入；UI 不暴露，留给库/手工接口） |
 | `lib/core/atomic.js` | 原子写 + rename 重试（Windows 瞬时锁） |
 
@@ -223,16 +253,16 @@ Plugins → Add plugin → 选本目录
 ## 测试
 
 ```bash
-node --test --test-isolation=none   # 140 项，140 pass / 0 skip
+node --test --test-isolation=none   # 153 项，153 pass / 0 skip
 ```
 
 覆盖：M/N 记忆归属与消重，G 写入/检索/使用说明，Q 注入排序与丢弃可见，H 宿主接入，
 W 会话 HTTP 接口与回收站，Z 会话存储，R/F 用户设定，Y/J 记忆面板与提议队列，
-U web 传输层（认证 / 路由 / 错误），C Client 半边。
+VEC/EDIT 向量检索与动态编辑，U web 传输层（认证 / 路由 / 错误），C Client 半边。
 
 > 界面验收分两半：`node --test` 只证明接线与文案；卡片是否真的长在页面上，
 > 必须在装好的界面里看。
 
-更多取舍见 [`docs/DECISIONS.md`](docs/DECISIONS.md)（0.29.0 的改动看 **D55 / D56**）。
+更多取舍见 [`docs/DECISIONS.md`](docs/DECISIONS.md)（0.29.0 看 **D55 / D56**，0.30.0 看 **D57**）。
 
 MIT © ccr-wer

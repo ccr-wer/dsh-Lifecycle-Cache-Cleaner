@@ -1085,6 +1085,42 @@ apply 时探测关键 API，缺失就在状态卡里显示一条"与当前 DSH �
 **外部状态**：GitHub 仓库改名为 `ccr-wer/dsh-memory-desk`（旧 URL 会重定向）；AtomGit 仓库
 暂时沿用旧地址，尚未改名。**未推送、未发 npm**。
 
+## D57. 可选向量检索 + 模型动态编辑记忆（0.30.0）
+
+**触发**：用户觉得预算挤掉条目是痛点，问能不能「高级点」：加向量检索、让模型能动态编辑记忆，
+这样就不用靠预算挤掉。也到了 D35 写下的再考虑向量线：真实数据里 `D:\APK` 一个工作区
+12 条记忆约 11.5 KB，而工作区注入预算只有 2 KB，大头被截断、注入里只剩「另有 N 条」提示。
+
+**D35 的三条承诺仍然守**：
+
+1. **可选增强**：不配 `config.embedding` 就完全按老样子（bigram + 精确子串），零外部依赖；
+   配了才调 embedding 源，失败 / 超时一律静默退回字面（不抛错、不让记忆功能崩）。
+2. **只用于注入排序 / 检索召回**：写入去重（`similarity >= 0.9`、`numbersConflict`）仍是纯字面，
+   embedding 不碰写入路径。语义命中要求余弦 >= 0.3，且优先用更高的字面分。
+3. **带模型指纹**：向量缓存 `<rootDir>/memory/embeddings.json` 按 `kind:model` 存 fingerprint，
+   换模型 → 整批作废重算。
+
+**两个 embedding 源**：`ollama`（默认，本地 `POST /api/embed` 批量，404 退回旧版
+`/api/embeddings` 逐条）；`openai`（OpenAI 兼容 `POST /v1/embeddings`，可配 baseUrl / apiKey）。
+只支持 HTTP，不碰任何 `@deepseek-ai/*` 包（延续 D18）。查过宿主 `llm` 服务没有 embedding 方法。
+
+**动态编辑（用户说的“不用预算挤掉”的另一半）**：
+
+- 注入的每条记忆开头带 8 位短 id（`- [83ee25fc] 文本`），检索结果也带 id，模型可直接指到条目。
+- 新增两个工具：`lifecycle_memory_edit`（按 id 改写，旧版本 `supersedes` 留档）、
+  `lifecycle_memory_forget`（按 id 打 `forgottenAt` 标记，不再注入 / 检索，但不物理删除）。
+- 工作区层直接生效；共享层仍走待确认（`ProposalStore` 新增 `kind: 'edit'|'forget'` + `targetId`，
+  UI 的接受路由按 kind 分派到 editEntry / forgetEntry，而不是新增一条）。
+- **预算变成可调**：`config.promptBytes: 0`（或 `promptBudget: { unlimited: true }`）→
+  `Infinity`，全量注入、dropped 为 0，由模型用 edit / forget 自己整理；
+  不配仍是 1KB / 2KB。面板显示「不限」。
+
+**不变**：共享层写入仍须用户确认、归属裁决、冲突双留、删除走回收站、D54 的常驻说明。
+注入说明补了一条「整理：用 edit / forget」。
+
+**测试**：新增 `test/memory-vector-edit.test.js` 12 项（VEC1–6 / EDIT1–5 / BUDGET1），
+`test/web-api-memory.test.js` 加 Y9；全量 153 项 153 pass / 0 fail。
+
 ## T11. 非 macOS 尚未做过真机显存断言
 
 采样器补齐后，Windows/Linux 的解析逻辑有单元测试覆盖，但**没有在真机上验证过“删除会话 -> 显存真的掉下来”**。V2/V2b 在非 macOS 上 skip，这是目前唯一跑过真实下降断言的平台。

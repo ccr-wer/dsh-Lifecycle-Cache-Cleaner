@@ -79,11 +79,13 @@ test('H0 workspaceRegistry 要单独注入：只在 web 回调里 ctx.get 会拿
   );
 });
 
-test('H1 apply 只注册三个记忆工具，且定义可注册；清理工具已移除', () => {
+test('H1 apply 只注册五个记忆工具，且定义可注册；清理工具已移除', () => {
   const { ctx, tools } = makeCtx();
   apply(ctx, { rootDir: tmpRoot() });
 
   assert.deepEqual([...tools.keys()].sort(), [
+    'lifecycle_memory_edit',
+    'lifecycle_memory_forget',
     'lifecycle_memory_propose',
     'lifecycle_memory_remember',
     'lifecycle_memory_search',
@@ -140,7 +142,7 @@ test('H9 提供 ctx.inject 时走可选服务路径，避免重复注册 section
   apply(ctx, { rootDir, workspaceId: 'ws-h9' });
 
   assert.deepEqual(injectCalls, ['systemPrompt']);
-  assert.equal(tools.size, 3);
+  assert.equal(tools.size, 5);
   assert.equal(sections.length, 1, 'section 只能注册一次');
   assert.ok(variables.has('lifecycle_memory'));
 });
@@ -161,7 +163,13 @@ test('H10 未注入时读取 ctx.systemPrompt 不得被触发（重现 cannot ge
   });
 
   assert.doesNotThrow(() => apply(ctx, { rootDir: tmpRoot() }));
-  assert.deepEqual(seen.sort(), ['lifecycle_memory_propose', 'lifecycle_memory_remember', 'lifecycle_memory_search']);
+  assert.deepEqual(seen.sort(), [
+    'lifecycle_memory_edit',
+    'lifecycle_memory_forget',
+    'lifecycle_memory_propose',
+    'lifecycle_memory_remember',
+    'lifecycle_memory_search',
+  ]);
 });
 
 test('H11 ctx.inject 存在但服务缺席时，不注册 section 也不抛', () => {
@@ -169,12 +177,12 @@ test('H11 ctx.inject 存在但服务缺席时，不注册 section 也不抛', ()
   ctx.inject = () => {}; // 服务永远不出现
 
   assert.doesNotThrow(() => apply(ctx, { rootDir: tmpRoot() }));
-  assert.equal(tools.size, 3);
+  assert.equal(tools.size, 5);
   assert.equal(sections.length, 0);
 });
 
 test('H8 没有 systemPrompt 服务时不抛错，且记录诊断', () => {
   const { ctx, tools } = makeCtx({ withPrompt: false });
   assert.doesNotThrow(() => apply(ctx, { rootDir: tmpRoot() }));
-  assert.equal(tools.size, 3);
+  assert.equal(tools.size, 5);
 });

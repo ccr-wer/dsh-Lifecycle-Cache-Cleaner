@@ -25,6 +25,8 @@ import {
   createProposeMemoryTool,
   createRememberMemoryTool,
   createSearchMemoryTool,
+  createEditMemoryTool,
+  createForgetMemoryTool,
 } from './lib/host/tools.js';
 import { registerWebApi } from './lib/host/web-api.js';
 
@@ -80,8 +82,11 @@ export function apply(ctx, config = {}) {
     disposers.push(ctx.tools.register(createProposeMemoryTool(runtime)));
     // 分级放开：工作区层可直接写，共享层在工具内部转成待确认提议。
     disposers.push(ctx.tools.register(createRememberMemoryTool(runtime)));
-    // 检索：无向量，关键词匹配（bigram + 精确子串）。
+    // 检索：bigram + 精确子串；配了 embedding 源时加语义相似度（D57）。
     disposers.push(ctx.tools.register(createSearchMemoryTool(runtime)));
+    // D57：模型可以按 id 改写 / 忘掉已有条目（共享层仍转待确认）。
+    disposers.push(ctx.tools.register(createEditMemoryTool(runtime)));
+    disposers.push(ctx.tools.register(createForgetMemoryTool(runtime)));
     return () => {
       for (const d of disposers.reverse()) {
         try {

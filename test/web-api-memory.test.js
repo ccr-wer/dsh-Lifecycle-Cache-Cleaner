@@ -276,3 +276,32 @@ test('Y8 条目可以按 UI 指定的 workspaceId 写入指定工作区', async 
   assert.equal(runtime.memory.list({ scope: 'workspace', workspaceId: 'C:\\proj\\alpha' }).length, 1);
   assert.equal(runtime.memory.list({ scope: 'workspace', workspaceId: 'ws-mem' }).length, 0);
 });
+
+test('Y9 接受 edit / forget 提议：分别走改写与忘掉，不是新增一条', async () => {
+  const { runtime } = makeRuntime();
+  runtime.memory.addUserEntry({ scope: 'shared', text: '旧内容：提交写中文' });
+  const target = runtime.memory.list({ scope: 'shared' })[0];
+  const route = captureRoute(runtime);
+
+  runtime.proposals.add({ text: '新内容：提交写英文', scope: 'shared', kind: 'edit', targetId: target.id, reason: '统一英文' });
+  const before = (await call(route, makeReq())).json().result.shared.pending[0];
+  const accepted = await call(
+    route,
+    makeReq({ method: 'POST', url: `${ROUTE_BASE}/memory/pending/accept`, body: JSON.stringify({ id: before.id }) }),
+  );
+  assert.equal(accepted.statusCode, 200);
+  const active = runtime.memory.list({ scope: 'shared' });
+  assert.equal(active.length, 1);
+  assert.match(active[0].text, /英文/);
+  assert.equal(active[0].supersedes, target.id);
+
+  runtime.proposals.add({ text: active[0].text, scope: 'shared', kind: 'forget', targetId: active[0].id, reason: '过时' });
+  const f = (await call(route, makeReq())).json().result.shared.pending[0];
+  const forgot = await call(
+    route,
+    makeReq({ method: 'POST', url: `${ROUTE_BASE}/memory/pending/accept`, body: JSON.stringify({ id: f.id }) }),
+  );
+  assert.equal(forgot.statusCode, 200);
+  assert.equal(runtime.memory.list({ scope: 'shared' }).length, 0, '忘掉后不再出现在有效列表');
+  assert.ok(runtime.memory.get(active[0].id).forgottenAt > 0);
+});
